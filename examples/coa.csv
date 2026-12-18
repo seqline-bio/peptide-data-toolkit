@@ -1,0 +1,4 @@
+product_name,lot_id,report_number,manufacturer,source_type,revision,manufacture_date,test_date,expiry_date,test_item,acceptance_criteria,reported_result
+Aster,DEMO-LOT-07,DEMO-COA-07,Atlas Example Labs,manufacturer,1,2025-02-05,2025-02-08,2026-02-05,Water content,NMT 3%,2.3%
+Birch,DEMO-LOT-08,DEMO-COA-08,Atlas Example Labs,manufacturer,1,2025-02-15,2025-02-12,2026-02-15,Water content,NMT 3%,2.5%
+Cedar,DEMO-LOT-09,DEMO-COA-09,Atlas Example Labs,manufacturer,1,2025-03-01,2025-03-08,2026-03-01,Water content,NMT 3%,3.5%

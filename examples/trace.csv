@@ -1,0 +1,4 @@
+record_id,purchase_order,receipt_id,label_lot,coa_lot,packing_list_lot,coa_id,packs,vials_per_pack,received_vials
+DEMO-01,PO-1042,GR-01,DEMO-LOT-07,DEMO-LOT-07,DEMO-LOT-70,DEMO-COA-07,2,10,20
+DEMO-02,PO-1042,GR-01,DEMO-LOT-08,DEMO-LOT-08,,DEMO-COA-08,1,10,10
+DEMO-03,PO-1079,GR-02,DEMO-LOT-09,DEMO-LOT-09,DEMO-LOT-09,DEMO-COA-09,3,5,15

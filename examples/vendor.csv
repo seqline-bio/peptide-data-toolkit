@@ -1,0 +1,3 @@
+compound,batch_id,test_id,claimed_dose_mg,measured_dose_mg,purity_percent,purity_method,test_date
+Aster,000072,EXT-107,5,5.1,98.5,Method A,2025-02-08
+Birch,000081,EXT-108,10,9.9,99.1,,2025-02-17
