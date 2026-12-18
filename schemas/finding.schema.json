@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Document review finding",
+  "description": "A single observation returned by the Python API before serialization to a spreadsheet.",
+  "type": "object",
+  "required": ["severity", "code", "field", "message", "source", "row"],
+  "properties": {
+    "severity": {"enum": ["conflict", "review", "unknown", "ok"]},
+    "code": {"type": "string", "pattern": "^[A-Z][A-Z_0-9]*$"},
+    "field": {"type": "string"},
+    "message": {"type": "string", "minLength": 1},
+    "source": {"type": "string"},
+    "row": {"type": "integer", "minimum": 1}
+  },
+  "additionalProperties": true
+}

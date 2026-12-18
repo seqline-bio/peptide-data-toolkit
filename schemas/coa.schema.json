@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Normalized COA record",
+  "description": "One row of a supplier document. Identifiers and measured values stay as text. This describes the exchange format, not document authenticity.",
+  "type": "object",
+  "required": ["product_name", "lot_id", "report_number"],
+  "$defs": {
+    "id": {"type": "string", "pattern": "\\S"},
+    "date": {"anyOf": [{"const": ""}, {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}]}
+  },
+  "properties": {
+    "_source": {"type": "string"},
+    "_row": {"type": "integer", "minimum": 1},
+    "product_name": {"$ref": "#/$defs/id"},
+    "lot_id": {"$ref": "#/$defs/id"},
+    "report_number": {"$ref": "#/$defs/id"},
+    "issuer": {"type": "string"},
+    "report_source": {"type": "string"},
+    "manufacturer": {"type": "string"},
+    "source_type": {"type": "string"},
+    "revision": {"type": "string"},
+    "labeled_amount_mg": {"type": "string"},
+    "net_content_mg": {"type": "string"},
+    "content_pct": {"type": "string"},
+    "content_basis": {"type": "string"},
+    "hplc_peak_area_pct": {"type": "string"},
+    "purity_percent": {"type": "string"},
+    "purity_method": {"type": "string"},
+    "manufacture_date": {"$ref": "#/$defs/date"},
+    "test_date": {"$ref": "#/$defs/date"},
+    "issue_date": {"$ref": "#/$defs/date"},
+    "retest_date": {"$ref": "#/$defs/date"},
+    "expiry_date": {"$ref": "#/$defs/date"},
+    "test_item": {"type": "string"},
+    "acceptance_criteria": {"type": "string"},
+    "reported_result": {"type": "string"},
+    "report_tests": {
+      "description": "Serialized list of test rows in the normalized flat table.",
+      "type": "string",
+      "contentMediaType": "application/json"
+    },
+    "outcome": {"type": "string"},
+    "unit": {"type": "string"}
+  },
+  "additionalProperties": true
+}

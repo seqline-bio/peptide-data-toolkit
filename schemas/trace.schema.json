@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Normalized receipt record",
+  "description": "One receipt line per lot. Use empty strings for missing readings, preserving identifiers exactly.",
+  "type": "object",
+  "required": ["record_id", "label_lot", "coa_lot", "packing_list_lot"],
+  "$defs": {
+    "count": {"type": "string", "pattern": "^(?:[0-9]+)?$"}
+  },
+  "properties": {
+    "_source": {"type": "string"},
+    "_row": {"type": "integer", "minimum": 1},
+    "record_id": {"type": "string", "pattern": "\\S"},
+    "purchase_order": {"type": "string"},
+    "receipt_id": {"type": "string"},
+    "label_lot": {"type": "string"},
+    "coa_lot": {"type": "string"},
+    "packing_list_lot": {"type": "string"},
+    "independent_report_id": {"type": "string"},
+    "lot_id": {"type": "string"},
+    "independent_lot": {"type": "string"},
+    "coa_id": {"type": "string"},
+    "packs": {"$ref": "#/$defs/count"},
+    "vials_per_pack": {"$ref": "#/$defs/count"},
+    "received_vials": {"$ref": "#/$defs/count"}
+  },
+  "additionalProperties": true
+}
