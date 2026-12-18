@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="435" height="136" viewBox="0 0 435 136">
+<defs>
+<pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".9" fill="#c2d4ee"/></pattern>
+<linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".24" stop-color="white" stop-opacity=".7"/><stop offset=".75" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".15"/></linearGradient>
+<mask id="edge"><rect width="435" height="136" fill="url(#fade)"/></mask>
+<radialGradient id="blue" cx=".3" cy=".25" r=".85"><stop stop-color="#bfefff"/><stop offset=".45" stop-color="#64bcfd"/><stop offset="1" stop-color="#1966e6"/></radialGradient>
+<radialGradient id="ice" cx=".25" cy=".17" r=".8"><stop stop-color="white"/><stop offset=".5" stop-color="#cedfff"/><stop offset="1" stop-color="#7ca5f6"/></radialGradient>
+</defs>
+<g mask="url(#edge)"><rect x="6" y="17" width="427" height="107" fill="url(#grid)" opacity=".8"/>
+<g stroke="#9bbcfa" stroke-width="1.6" fill="none" stroke-linejoin="round">
+<path d="M0 46 53 62 74 101 125 102 145 67 126 31 79 30 53 62m92 5 52 5 38 36 46-14 8-48-39-27-46 14-7 39m84 22 48 14 37-37-15-47-62 22M366 71l67 15"/>
+<path d="m207 67 6-27 32-10m27 56-33 11-28-26m88-19 45-16 11 33M76 91h43l14-24"/>
+<path d="m145 67 21 51 69-10M250 19l42-19m37 108 23 28M126 31l28-31m212 71 36-40 35 2M53 62 17 96" opacity=".45"/>
+</g>
+<g fill="url(#ice)"><circle cx="53" cy="62" r="6"/><circle cx="125" cy="102" r="6"/><circle cx="126" cy="31" r="8"/><circle cx="204" cy="33" r="6"/><circle cx="235" cy="108" r="9"/><circle cx="289" cy="46" r="9"/><circle cx="329" cy="108" r="7"/><circle cx="351" cy="24" r="6"/><circle cx="402" cy="31" r="7"/></g>
+<g fill="url(#blue)"><circle cx="74" cy="101" r="5"/><circle cx="145" cy="67" r="9"/><circle cx="197" cy="72" r="12"/><circle cx="250" cy="19" r="7"/><circle cx="281" cy="94" r="13"/><circle cx="366" cy="71" r="11"/></g>
+</g></svg>

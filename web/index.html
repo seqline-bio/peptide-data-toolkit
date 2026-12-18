@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Check research peptide COA tables, reconcile batch numbers, compare revisions and convert data files locally in your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Peptide Data Toolkit</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header>
+ <div class="wrap mast">
+  <a class="brand" href="./"><img src="./mark.svg" width="36" height="36" alt="">Peptide Data Toolkit<span class="version">v0.1.0</span></a>
+  <nav aria-label="Resources">
+   <a aria-label="Documentation" href="./docs/" target="_blank" rel="noopener"><i data-icon="book"></i><span>Docs</span></a>
+   <a href="./source.zip" download aria-label="Download source code"><i data-icon="code"></i><span>Source</span></a>
+   <button id="privacy" aria-label="Local processing"><i data-icon="lock"></i><span>Local processing</span></button>
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <nav class="tools" aria-label="Tools" id="tools"></nav>
+ <section class="intro">
+  <div><h1 id="title">COA checker</h1><p id="lead">Review batch identifiers, dates and results against the limits in your file.</p></div>
+  <div class="art" aria-hidden="true"></div>
+ </section>
+ <section class="inputbox panel" aria-label="Input files">
+  <div id="inputs"></div>
+  <div id="sampleArea"><span class="or">or</span><button id="try"><i data-icon="file"></i>Try sample data</button></div>
+ </section>
+ <div id="loading" role="status">Loading the local checker…</div>
+ <div id="error" hidden role="alert"></div>
+ <div id="empty" hidden><i data-icon="table"></i><h2>Ready for your data</h2><p></p><a id="template" download>Download sample</a></div>
+ <section class="panel output" id="results" aria-label="Results" hidden>
+  <div class="resultHead">
+   <div><h2 id="resultTitle">Check results</h2><span id="total"></span></div>
+   <div class="actions">
+    <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Search results" aria-label="Search results"></label>
+    <div class="export">
+      <button id="exportBtn" aria-expanded="false"><i data-icon="download"></i>Export<i data-icon="chevron"></i></button>
+      <div id="menu" hidden><strong>Export all rows</strong><button data-fmt="csv">CSV<span>.csv</span></button><button data-fmt="xlsx">Excel<span>.xlsx</span></button><button data-fmt="json">JSON<span>.json</span></button></div>
+    </div>
+   </div>
+  </div>
+  <div id="filters" aria-label="Filter by status"></div>
+  <div class="tableWrap"><table><thead id="theads"></thead><tbody id="rows"></tbody></table></div>
+  <div id="tail"><span id="range" aria-live="polite"></span><div class="pagination"><button id="prev" aria-label="Previous page">‹</button><span id="page"></span><button id="next" aria-label="Next page">›</button></div></div>
+ </section>
+ <div class="notice"><i data-icon="info"></i><span>Checks cover the supplied records only. They cannot confirm authenticity, product quality or suitability for use.</span></div>
+ <noscript>This tool needs JavaScript and WebAssembly. Download the source for the offline Python version.</noscript>
+</main>
+<footer class="wrap"><span>Maintained by <strong>SeqLine Bio</strong></span><a href="./licenses.txt" target="_blank" rel="noopener">Open source licenses <i data-icon="external"></i></a></footer>
+<dialog id="modal" aria-labelledby="modalTitle"><div><h2 id="modalTitle"></h2><button id="close" aria-label="Close dialog"><i data-icon="close"></i></button></div><section id="modalBody"></section></dialog>
+</body>
+</html>
