@@ -1,0 +1,18 @@
+{
+  "name": "peptide-data-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild web/app.ts web/worker.ts --bundle --outdir=site --format=esm --target=es2022 && python scripts/build_web.py",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@playwright/test": "1.57.0",
+    "esbuild": "0.27.3",
+    "pyodide": "314.0.8",
+    "typescript": "5.9.3"
+  }
+}

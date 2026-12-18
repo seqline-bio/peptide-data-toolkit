@@ -1,0 +1,17 @@
+.venv/
+*.py[cod]
+__pycache__/
+.coverage
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+site/
+build/
+playwright-report/
+test-results/
+.DS_Store
+.env
+.env.*
+*.egg-info/
+private/

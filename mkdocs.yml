@@ -1,0 +1,15 @@
+site_name: Peptide Data Toolkit
+site_dir: site/docs
+docs_dir: docs
+plugins: []
+theme:
+  name: null
+  custom_dir: web/theme
+nav:
+  - Getting started: index.md
+  - Input data: data.md
+  - Review rules: rules.md
+markdown_extensions:
+  - fenced_code
+  - tables
+  - toc

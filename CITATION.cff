@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+type: software
+message: "Please cite the toolkit version and revision used for your review."
+title: "Peptide Data Toolkit"
+version: "0.1.0"
+authors:
+  - name: "SeqLine Bio"
+license: MIT
+abstract: "Local tools for structured research peptide document checks, batch reconciliation and file conversion."
