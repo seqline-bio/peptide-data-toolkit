@@ -1,0 +1,100 @@
+# Input data
+
+Use a working copy of the source records. Preserve identifiers as text, including leading zeros and punctuation. Keep one value per cell and use ISO dates such as `2025-02-17`. Leave unavailable evidence blank.
+
+## Files
+
+| Format | Preparation |
+| --- | --- |
+| CSV or TSV | UTF-8, with or without a byte order mark. Use one header row and a consistent number of columns. Quote text containing the delimiter. |
+| JSON | An array of objects, or an object containing one array named `records`, `rows`, `data`, `items` or `results`. Supply IDs and precision-sensitive decimals as strings. |
+| XLSX | One nonempty sheet with a header row. Use literal values. Formula cells, cell errors, macros, encrypted files and external workbook links are unsupported. |
+| PDF or scan | Transcribe the relevant fields to a table and verify them against the original before importing. |
+
+Each input is limited to 5 MiB, 10,000 records and 256 columns. XLSX archives also have a 32 MiB expanded-size limit and a 256-entry limit. Split large files by complete reports to keep related rows together.
+
+## Map headers
+
+The reader recognizes common aliases. For example, the fictional `examples/vendor.csv` has these fields.
+
+| Source | Normalized | Meaning |
+| --- | --- | --- |
+| `compound` | `product_name` | Product name as supplied |
+| `batch_id` | `lot_id` | Manufacturer or vendor batch identifier |
+| `test_id` | `report_number` | Document identifier assigned by its issuer |
+| `claimed_dose_mg` | `labeled_amount_mg` | Nominal mass in milligrams |
+| `measured_dose_mg` | `net_content_mg` | Reported mass in milligrams on the stated basis |
+| `purity_percent` | `purity_percent` | Generic purity reading |
+| `purity_method` | `purity_method` | Method text, when available |
+| `test_date` | `test_date` | Date of testing |
+
+Other recognized names include `Lot #`, `Batch No.`, `批号` and `报告编号`. Unknown columns remain available. Headers must be unique after mapping. An initial underscore is reserved for internal metadata.
+
+For a different source, save an exact header mapping in `columns.json`. Confirm the source units before renaming a column. Mapping changes field names only.
+
+```json
+{
+  "Material reference": "product_name",
+  "Production code": "lot_id",
+  "Certificate reference": "report_number"
+}
+```
+
+```sh
+peptide-data convert supplier.csv --mapping columns.json -o normalized.json
+```
+
+In Python, pass the same dictionary as `mapping=` to `load_records`. The CLI applies one mapping to both inputs of `compare`. For two layouts requiring different mappings, convert them separately first.
+
+## Prepare records for review
+
+**COA and comparison.** Provide `product_name`, `lot_id` and `report_number`. Keep the issuing organization in `issuer` when known, distinguish `manufacturer` from `source_type` and record the `revision`. For comparison, choose two versions with the same issuer. Keep `manufacture_date`, `test_date`, `issue_date`, `retest_date` and `expiry_date` separate.
+
+For a test, supply `test_item`, `acceptance_criteria` and `reported_result`. Include `unit` and `outcome` if stated. Use one row per test, or keep a report's tests together using `report_tests` as an array in a JSON source. In a flat table this field holds JSON text. The checker accepts up to 256 nested test entries per row and 20,000 per file, with at most 262,144 characters per serialized test list. Individual file formats may impose lower limits.
+
+```json
+[
+  {
+    "product_name": "Aster",
+    "lot_id": "DEMO-LOT-07",
+    "report_number": "DEMO-COA-07",
+    "manufacturer": "Atlas Example Labs",
+    "source_type": "manufacturer",
+    "report_tests": [
+      {"test_item": "Water content", "acceptance_criteria": "NMT 3%", "reported_result": "2.3%"}
+    ]
+  }
+]
+```
+
+**Receipts.** Use one row per receipt and lot. Put each reading in its own column, as in `examples/trace.csv`. Include `record_id`, `purchase_order`, `receipt_id`, `label_lot`, `coa_lot` and `packing_list_lot`. Optional evidence includes `coa_id`, `independent_report_id` and `independent_lot`. Keep `packs`, `vials_per_pack` and `received_vials` as whole counts.
+
+## Data contracts and output
+
+The `schemas/` directory contains JSON Schema Draft 2020-12 definitions. Apply each schema to a **single object**, with date format checking enabled.
+
+| File | Intended use |
+| --- | --- |
+| `coa.schema.json` | Exchange profile for a normalized COA row with product, lot and report ID |
+| `trace.schema.json` | Receipt row with a record ID and three lot columns. A blank lot is allowed so reviewers can identify missing evidence. |
+| `finding.schema.json` | A finding returned by the Python review functions |
+
+The importer accepts incomplete records so the [review rules](rules.md) can identify missing information. Schema validation is an optional, separate step. A schema match alone does not establish consistency.
+
+Normalized field values are strings. The importer adds `_source` and `_row` internally. Finding locations refer to the source line for delimited text, the worksheet row for XLSX and the one-based record position for JSON. Export removes underscore-prefixed metadata. Findings retain their explicit `source` and `row`.
+
+CSV exports prefix potentially executable spreadsheet text with an apostrophe. Use JSON for exact normalized strings, or XLSX for literal text cells. For large exports, use JSON or CSV. XLSX output is limited to 10,000 records, 256 columns, 250,000 data cells and 8 MiB of text. Original workbook layouts, styles and formulas are outside the exchange format.
+
+## Reproduce the regression suite
+
+Run these commands from the source directory with the environment active.
+
+```sh
+python -m pip install ".[dev]"
+python benchmarks/cases.py
+python -m unittest discover -s tests -p test_benchmark.py
+```
+
+The generator prints 144 deterministic fictional cases with expected severity, code and field. The tests exercise 77 COA cases, 49 receipt cases and 18 comparisons, evenly divided across CSV, TSV, JSON and XLSX. They also validate examples and negative controls against the schemas. This checks specified software behavior. It cannot estimate accuracy on real laboratory documents.
+
+[Return to the user guide](index.md)
