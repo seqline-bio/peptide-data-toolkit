@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ page.title }} · Peptide Data Toolkit</title>
+<link rel="stylesheet" href="{{ base_url }}/../style.css">
+<style>
+article{max-width:890px;width:92%;margin:20px auto 60px;padding:clamp(16px,4vw,50px);font-size:15px;line-height:1.72}
+article h2{margin:32px 0 8px}article p{margin:14px 0}pre{padding:18px;background:#f0f5ff;overflow:auto}code{font-size:14px;overflow-wrap:anywhere}article table{border:1px solid var(--line);border-top:none}
+article th:last-child,article td:last-child{width:auto}article table tr{cursor:auto!important}
+article th:first-child,article td:first-child{width:30%;padding:9px}nav{margin:26px auto 0;display:flex;justify-content:center;gap:24px;font-weight:550}nav a[aria-current]{color:var(--ink)} article a{text-decoration:underline}
+@media(max-width:650px){article th,article td{padding:7px;font-size:12px}article code{font-size:12px}nav{font-size:13px;gap:12px}}
+</style>
+<header><div class="mast wrap"><a class="brand" href="{{ base_url }}/../"><img alt="" src="{{ base_url }}/../mark.svg" width="34">Peptide Data Toolkit</a><a href="{{ base_url }}/../">Open app ↗</a></div></header>
+<nav>{% for link in nav %}<a {% if link.active %}aria-current="page"{% endif %} href="{{ link.url | url }}">{{ link.title }}</a>{% endfor %}</nav>
+<article class="panel">{{ page.content }}</article>
+</html>
