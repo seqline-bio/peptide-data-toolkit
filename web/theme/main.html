@@ -1,17 +1,65 @@
 <!doctype html>
 <html lang="en">
+<head>
+{% set root = base_url ~ "/../" %}
+{% set title = page.meta.title ~ " | " ~ config.site_name %}
+{% set image = "https://tools.seqline.bio/share.png" %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ page.title }} · Peptide Data Toolkit</title>
-<link rel="stylesheet" href="{{ base_url }}/../style.css">
+<title>{{ title | e }}</title>
+<meta name="description" content="{{ page.meta.description | e }}">
+<meta name="author" content="{{ config.site_author | e }}">
+<link rel="canonical" href="{{ page.canonical_url | e }}">
+<link rel="icon" href="{{ root }}mark.svg">
+<link rel="stylesheet" href="{{ root }}style.css?v={{ config.extra.toolkit_version }}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="{{ config.site_name | e }}">
+<meta property="og:title" content="{{ title | e }}">
+<meta property="og:description" content="{{ page.meta.description | e }}">
+<meta property="og:url" content="{{ page.canonical_url | e }}">
+<meta property="og:image" content="{{ image }}">
+<meta property="og:image:alt" content="Peptide Data Toolkit — open-source COA checks and batch traceability by SeqLine Bio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ title | e }}">
+<meta name="twitter:description" content="{{ page.meta.description | e }}">
+<meta name="twitter:image" content="{{ image }}">
+<script type="application/ld+json">
+{{ {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": page.meta.title,
+    "description": page.meta.description,
+    "url": page.canonical_url,
+    "inLanguage": "en",
+    "version": config.extra.toolkit_version,
+    "author": {"@type": "Organization", "@id": "https://seqline.bio/#organization", "name": config.site_author, "url": "https://seqline.bio/"},
+    "about": {"@type": "WebApplication", "@id": "https://tools.seqline.bio/#app", "name": config.site_name, "url": "https://tools.seqline.bio/"}
+} | tojson }}
+</script>
 <style>
-article{max-width:890px;width:92%;margin:20px auto 60px;padding:clamp(16px,4vw,50px);font-size:15px;line-height:1.72}
-article h2{margin:32px 0 8px}article p{margin:14px 0}pre{padding:18px;background:#f0f5ff;overflow:auto}code{font-size:14px;overflow-wrap:anywhere}article table{border:1px solid var(--line);border-top:none}
-article th:last-child,article td:last-child{width:auto}article table tr{cursor:auto!important}
-article th:first-child,article td:first-child{width:30%;padding:9px}nav{margin:26px auto 0;display:flex;justify-content:center;gap:24px;font-weight:550}nav a[aria-current]{color:var(--ink)} article a{text-decoration:underline}
-@media(max-width:650px){article th,article td{padding:7px;font-size:12px}article code{font-size:12px}nav{font-size:13px;gap:12px}}
+article{max-width:890px;width:92%;margin:20px auto 60px;padding:clamp(16px,4vw,50px);font-size:15px;line-height:1.72;overflow-wrap:anywhere}
+article h2{margin:32px 0 8px}article p{margin:14px 0}pre{padding:18px;background:#f0f5ff;overflow:auto}code{font-size:14px}article table{border:1px solid var(--line);border-top:none}
+article th:last-child,article td:last-child,article th:nth-child(2),article th:nth-child(3){width:auto}article table tr{cursor:auto!important}
+article th:first-child,article td:first-child{width:30%;padding:9px}
+nav{margin:26px auto 0;display:flex;justify-content:center;gap:24px;font-weight:550}
+nav a[aria-current]{color:var(--ink)}article a{text-decoration:underline;text-underline-offset:2px}
+.credits{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:13px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:22px}
+@media(max-width:650px){article th,article td{padding:7px;font-size:12px}article code{font-size:12px}nav{font-size:13px;gap:12px}article h1{font-size:27px;letter-spacing:-1px}article ol,article ul{padding-left:20px}}
 </style>
-<header><div class="mast wrap"><a class="brand" href="{{ base_url }}/../"><img alt="" src="{{ base_url }}/../mark.svg" width="34">Peptide Data Toolkit</a><a href="{{ base_url }}/../">Open app ↗</a></div></header>
-<nav>{% for link in nav %}<a {% if link.active %}aria-current="page"{% endif %} href="{{ link.url | url }}">{{ link.title }}</a>{% endfor %}</nav>
-<article class="panel">{{ page.content }}</article>
+</head>
+<body>
+<header><div class="mast wrap"><a class="brand" href="{{ root }}"><img alt="" src="{{ root }}mark.svg" width="34">Peptide Data Toolkit</a><a href="{{ root }}">Open app ↗</a></div></header>
+<nav aria-label="Documentation">{% for link in nav %}<a {% if link.active %}aria-current="page"{% endif %} href="{{ link.url | url }}">{{ link.title }}</a>{% endfor %}</nav>
+<main>
+<article class="panel">
+<div class="credits">
+  <span>Guide for v{{ config.extra.toolkit_version }}</span>
+  <span>Maintained by <a href="https://seqline.bio/about">{{ config.site_author | e }}</a></span>
+  <a href="{{ config.repo_url }}">GitHub repository</a>
+</div>
+{# Keep live URLs in the repository's Markdown, but use the local bundle when served offline. #}
+{{ page.content | replace('href="https://tools.seqline.bio/', 'href="' ~ root) }}
+</article>
+</main>
+</body>
 </html>
