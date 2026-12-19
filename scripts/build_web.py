@@ -8,6 +8,10 @@ import subprocess
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+# Build both demo layouts from one set of fictional records.
+sys.path.insert(0, str(Path("src").resolve()))
+from peptide_data_toolkit import export_records, load_trace_records
+
 site = Path("site")
 web = Path("web")
 modules = Path("node_modules")
@@ -20,8 +24,14 @@ for name in ("index.html", "style.css", "lattice.svg", "mark.svg", "bridge.py"):
 font = modules / "@fontsource-variable/inter"
 shutil.copyfile(font / "files/inter-latin-wght-normal.woff2", site / "inter.woff2")
 (site / "examples").mkdir(exist_ok=True)
-for name in ("trace.csv", "coa.csv", "revised.csv", "vendor.csv"):
+for name in ("trace.csv", "trace-demo.xlsx", "trace-template.xlsx", "coa.csv", "revised.csv", "vendor.csv"):
     shutil.copyfile(Path("examples") / name, site / "examples" / name)
+trace_demo = site / "examples" / "trace-demo.xlsx"
+receipts, reports = load_trace_records(trace_demo.read_bytes(), trace_demo.name)
+if not reports:
+    raise ValueError("The trace demo needs both Receipts and COAs.")
+for name, rows in (("trace-receipts.csv", receipts), ("trace-coas.csv", reports)):
+    (site / "examples" / name).write_bytes(export_records(rows, "csv"))
 
 def include(archive, f, name):
     info = ZipInfo(str(name).replace(chr(92), "/"))
