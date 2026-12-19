@@ -286,8 +286,11 @@ def _report_index(reports):
 def _link_report(row, index):
     key = row.issuer, row["coa_id"]
     if not all(key):
+        hint = ("In the receiving log, add issuer in R7 and coa_id in S7, then copy both "
+                "values from each report." if row.data.get("_receiving_log") else
+                "Enter the report issuer and coa_id on the receipt. Supplier alone cannot identify the issuer.")
         row.flag("unknown", "MISSING_IDENTITY", "issuer" if not key[0] else "coa_id",
-                 "A named issuer and a COA ID are required to link a receipt to a report.")
+                 f"Cannot link the COA. {hint}")
         return {}
     if key not in index:
         row.flag("unknown", "NO_MATCH", "coa_id",
@@ -337,13 +340,20 @@ def trace(rows, reports=None):
             elif row[key] != row[first]:
                 row.flag("conflict", "LOT_MISMATCH", key,
                          f"{key.replace('_',' ').capitalize()} ‘{row[key]}’ differs from {first.replace('_',' ')} ‘{row[first]}’.")
-        keys = ("packs", "vials_per_pack", "received_vials")
+        # This specific log records direct counts rather than a pack size.
+        direct = row.data.get("_receiving_log")
+        keys = ("expected_vials", "received_vials") if direct else ("packs", "vials_per_pack", "received_vials")
         if any(row[k] for k in keys):
             row.require(*keys)
             for key in keys:
                 if row[key] and not re.fullmatch(r"[0-9]{1,12}", row[key]):
                     row.flag("review", "INVALID_COUNT", key, f"Check {key} ‘{row[key]}’. Expected a whole count.")
             if all(re.fullmatch(r"[0-9]{1,12}", row[k]) for k in keys):
+                if direct:
+                    if int(row["expected_vials"]) != int(row["received_vials"]):
+                        row.flag("conflict", "COUNT_MISMATCH", "received_vials",
+                                 f"Received {row['received_vials']} vials. Expected {row['expected_vials']}.")
+                    continue
                 packs, per, received = (int(row[k]) for k in keys)
                 if not packs or not per:
                     row.flag("review", "INVALID_COUNT", "packs", f"Check pack size and count: {packs} × {per}.")
