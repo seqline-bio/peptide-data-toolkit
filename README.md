@@ -4,6 +4,12 @@ Check batch records and structured certificate of analysis (COA) tables on your 
 
 **Scope**  This tool checks the supplied text and numbers. It cannot establish a sample's identity, purity, authenticity or fitness for use. A consistent document can still contain incorrect information. Review the original report with its issuer.
 
+## Try the v0.2 batch trace
+
+Open **Batch traceability** in the web app. Select order `PO-1044` by searching for it, then open the result. All three readings on the receipt say `DEMO-LOT-10`. The linked report says `DEMO-LOT-11`. The detail view shows the two worksheet rows so you can inspect the source of the conflict.
+
+Use the [fictional workbook](examples/trace-demo.xlsx) to try the workflow or fill in the [blank Excel template](examples/trace-template.xlsx) with your own records. **One file** accepts the two-sheet workbook or one receipt table. **Two files** accepts a receipt table and a separate report table. Keep the issuer and report number consistent across both tables. A link identifies a corresponding record even when the lot readings disagree.
+
 ## Quick start
 
 Python 3.10 or later is required. From this directory:
@@ -14,6 +20,7 @@ source .venv/bin/activate
 python -m pip install .
 peptide-data check examples/coa.csv
 peptide-data trace examples/trace.csv
+peptide-data trace examples/trace-demo.xlsx -o findings.xlsx
 peptide-data compare examples/coa.csv examples/revised.csv
 peptide-data convert examples/vendor.csv -o converted.xlsx
 ```
@@ -23,7 +30,7 @@ The fictional receipt for `DEMO-LOT-07` has a packing list that says `DEMO-LOT-7
 | Operation | Use it for |
 | --- | --- |
 | `check` | Identifier conflicts, chronology, stated limits and quantities |
-| `trace` | Comparing lot references and counts transcribed into one receipt table |
+| `trace` | Reconciling receipt lots and counts, optionally with a linked COA table in Excel or a separate `--coa` file |
 | `compare` | Changes between earlier and later records, with issuer-scoped matching |
 | `convert` | Normalizing headers and converting CSV, TSV, XLSX or JSON into CSV, JSON or XLSX |
 
