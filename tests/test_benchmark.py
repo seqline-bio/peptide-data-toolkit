@@ -9,7 +9,7 @@ import unittest
 import openpyxl
 from jsonschema import Draft202012Validator, FormatChecker
 from benchmarks.cases import cases
-from peptide_data_toolkit import check, compare, load_records, trace
+from peptide_data_toolkit import check, compare, load_records, load_trace_records, trace
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADERS = (
@@ -95,6 +95,15 @@ class BenchmarkTests(unittest.TestCase):
         changes = compare(original, updated)
         self.assertEqual({f["field"] for f in changes if f["severity"] != "ok"},
                          {"revision", "test_date"})
+
+    def test_linked_workbook_and_finding_schemas(self):
+        path = ROOT / "examples" / "trace-demo.xlsx"
+        receipts, reports = load_trace_records(path.read_bytes(), path.name)
+        for schema, rows in [("trace", receipts), ("coa", reports), ("finding", trace(receipts, reports))]:
+            checker = validator(schema)
+            self.assertEqual(len(rows), 4)
+            for row in rows:
+                checker.validate(row)
 
     def test_schema_negative_controls(self):
         coa, trace_row = example("coa.csv")[0], example("trace.csv")[0]
