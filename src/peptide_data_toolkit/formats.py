@@ -9,6 +9,7 @@ import re
 import zipfile
 from datetime import date, datetime, time
 from decimal import Decimal
+from itertools import chain
 from typing import Iterable
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -231,6 +232,59 @@ def _trace_sheet(sheet, filename, mapping, required, limit):
     return rows
 
 
+_RECEIVING_HEADERS = (
+    "Receipt ID", "Purchase order", "Received", "Item", "Spec.", "Label lot", "COA lot",
+    "Packing list lot", "Lot check", "Expected vials", "Received vials", "Variance (vials)",
+    "Packaging", "Decision", "Issue ID", "Receiver",
+)
+
+
+def _receiving_rows(rows, mapping):
+    """Trace the published Goods receiving log. Never use cached formula results."""
+    fields = None
+    for line, cells in rows:
+        # Only the two original, row-specific helper formulas may be skipped.
+        # Check even unused template rows and the preamble for formulas/errors.
+        helpers = {
+            10: (f'=IF(COUNTA(B{line}:I{line})=0,"",IF(COUNTBLANK(G{line}:I{line})>0,'
+                 f'"Missing lot",IF(AND(EXACT(G{line},H{line}),EXACT(G{line},I{line})),"Match","Mismatch")))'),
+            13: f'=IF(COUNT(K{line}:L{line})=2,L{line}-K{line},"")',
+        }
+        values = [
+            "" if line >= 8 and col in helpers and cell.data_type == "f" and cell.value == helpers[col]
+            else _cell_text(cell)
+            for col, cell in enumerate(cells, 1)
+        ]
+        while values and not values[-1]:
+            values.pop()
+        if not values:
+            continue
+        if values.pop(0):
+            raise ValueError(f"Receiving: unexpected data in A{line}. Keep column A empty.")
+        if line < 7:
+            if line not in (2, 3, 5) or len(values) > (2 if line == 3 else 1):
+                raise ValueError(f"Receiving: unexpected data before the header in row {line}.")
+            continue
+        if line == 7:
+            headers = tuple(" ".join(v.split()) for v in values)
+            if headers not in (_RECEIVING_HEADERS, _RECEIVING_HEADERS + ("issuer", "coa_id")):
+                raise ValueError("Receiving: keep the original B7:Q7 headers. For report linking, "
+                                 "append issuer in R7 and coa_id in S7.")
+            fields = _columns(headers, {"Received": "received_date", "Item": "product_name",
+                                        "Spec.": "specification", "Expected vials": "expected_vials",
+                                        **mapping})
+            continue
+        if fields is None:
+            raise ValueError("Receiving: missing Goods receiving log headers in row 7.")
+        if len(values) > len(fields):
+            raise ValueError(f"Receiving: unexpected data beyond the columns in row {line}.")
+        if any(v.strip() for v in values):
+            values.extend([""] * (len(fields) - len(values)))
+            record = dict(zip(fields, values))
+            record["_receiving_log"] = True
+            yield line, record
+
+
 def _read_xlsx(data, filename, mapping, trace):
     lib = _openpyxl()
     try:
@@ -253,6 +307,14 @@ def _read_xlsx(data, filename, mapping, trace):
                 reports = _trace_sheet(sheets["coas"], filename, mapping, ("report_number", "lot_id"),
                                        MAX_ROWS - len(receipts))
                 return receipts, reports
+            if trace and len(sheets) == 1 and "receiving" in sheets:
+                sheet = sheets["receiving"]
+                rows = _sheet_rows(sheet)
+                first = next(rows, None)
+                if (first and first[0] == 2 and len(first[1]) > 1
+                        and first[1][1].value == "Goods receiving log"):
+                    records = _receiving_rows(chain([first], rows), mapping)
+                    return _collect(records, f"{filename}#{sheet.title}"), None
             records = _table_rows(_single_sheet_rows(book.worksheets), mapping, True)
             return _collect(records, filename), None
         finally:
@@ -263,7 +325,15 @@ def _read_xlsx(data, filename, mapping, trace):
         raise ValueError("Unable to read XLSX. Check that the workbook is valid.") from exc
 
 
-def _table_rows(rows, mapping, xlsx):
+_TRACE_CSV_HEADERS = frozenset({
+    "record_id", "purchase_order", "receipt_id", "received_date", "supplier", "item", "specification",
+    "packs", "vials_per_pack", "received_vials", "label_lot", "coa_id", "coa_lot", "packing_list_id",
+    "packing_list_revision", "packing_list_lot", "independent_report_id", "discrepancy_id",
+    "decision", "follow_up",
+})
+
+
+def _table_rows(rows, mapping, xlsx, *, trace_csv=False):
     fields = None
     for line, values in rows:
         if xlsx:
@@ -275,6 +345,11 @@ def _table_rows(rows, mapping, xlsx):
                 continue
         if fields is None:
             fields = _columns(values, mapping)
+            # Only the published receipt CSV defines "item" as the product.
+            # Respect explicit mappings and any existing product column.
+            if (trace_csv and "item" not in mapping and "product_name" not in fields
+                    and _TRACE_CSV_HEADERS.issubset(v.strip() for v in values)):
+                fields[fields.index("item")] = "product_name"
             continue
         if xlsx and len(values) < len(fields):
             values.extend([""] * (len(fields) - len(values)))
@@ -312,7 +387,7 @@ def _load(data, filename, mapping, *, trace):
         if "\x00" in text:
             raise ValueError("Unexpected null byte in text input.")
         records = (_json_rows(text, mapping) if fmt == "json"
-                   else _table_rows(_csv_rows(text, fmt), mapping, False))
+                   else _table_rows(_csv_rows(text, fmt), mapping, False, trace_csv=trace and fmt == "csv"))
     else:
         raise ValueError("Choose a CSV, TSV, JSON, or XLSX file.")
     return _collect(records, filename), None

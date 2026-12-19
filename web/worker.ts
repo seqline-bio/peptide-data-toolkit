@@ -1,11 +1,12 @@
 // The only loads are version-pinned runtime files from this site's own origin.
+const release = new URL(self.location.href).search
 const base = new URL('./runtime/', self.location.href).href
 async function initialize() {
   const { loadPyodide } = await import(base + 'pyodide.mjs')
   const [py, lib, bridge] = await Promise.all([
     loadPyodide({indexURL: base, packageCacheDir: base}),
-    fetch('./toolkit.zip').then(r => r.arrayBuffer()),
-    fetch('./bridge.py').then(r => r.text())
+    fetch('./toolkit.zip'+release).then(r => r.arrayBuffer()),
+    fetch('./bridge.py'+release).then(r => r.text())
   ])
   py.unpackArchive(new Uint8Array(lib), 'zip', {extractDir: '/home/pyodide'})
   py.runPython(bridge)

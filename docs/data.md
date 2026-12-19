@@ -1,4 +1,11 @@
-# Input data
+---
+title: Peptide COA Fields and Excel Batch Traceability Template
+description: Download a two-sheet Excel template for matching receipts to peptide COAs. Map lot numbers, report IDs and issuer names, and check file and export limits.
+---
+
+# Peptide COA Fields and Excel Batch Traceability Template
+
+For a receipt linked to a certificate of analysis (COA), use the [Excel template](https://tools.seqline.bio/examples/trace-template.xlsx). Enter the issuing organization and report number on both sheets. Copy the label, packing list and report lot numbers separately so you can check for differences.
 
 Use a working copy of the source records. Preserve identifiers as text, including leading zeros and punctuation. Keep one value per cell and use ISO dates such as `2025-02-17`. Leave unavailable evidence blank.
 
@@ -8,7 +15,7 @@ Use a working copy of the source records. Preserve identifiers as text, includin
 | --- | --- |
 | CSV or TSV | UTF-8, with or without a byte order mark. Use one header row and a consistent number of columns. Quote text containing the delimiter. |
 | JSON | An array of objects, or an object containing one array named `records`, `rows`, `data`, `items` or `results`. Supply IDs and precision-sensitive decimals as strings. |
-| XLSX | Use one nonempty sheet per file or the linked two-sheet layout for receipt tracing. Put headers first and use literal values. Formula cells, cell errors, macros, encrypted files and external workbook links are unsupported. |
+| XLSX | Use one nonempty sheet per file or the linked two-sheet layout for receipt tracing. Put headers first and use literal values in place of formulas. The [goods receiving log](#existing-receipt-templates) has a specific exception. Cell errors, macros, encrypted files and external workbook links are unsupported. |
 | PDF or scan | Transcribe the relevant fields to a table and verify them against the original before importing. |
 
 Each input is limited to 5 MiB, 10,000 records and 256 columns. XLSX archives also have a 32 MiB expanded-size limit and a 256-entry limit. Split large files by complete reports to keep related rows together.
@@ -71,7 +78,7 @@ For a test, supply `test_item`, `acceptance_criteria` and `reported_result`. Inc
 
 ## Linked receipt workbook
 
-Use **Excel template** in Batch traceability. Fill both sheets with original readings. Leave missing values blank. Preserve the first row of column names.
+Download the [blank workbook](https://tools.seqline.bio/examples/trace-template.xlsx) for [batch traceability](https://tools.seqline.bio/batch-traceability/). Fill both sheets with original readings. Leave missing values blank. Preserve the first row of column names.
 
 | Sheet | Required column names | Optional details |
 | --- | --- | --- |
@@ -81,6 +88,14 @@ Use **Excel template** in Batch traceability. Fill both sheets with original rea
 The receipt's `coa_id` is the report's `report_number`. The receipt's `coa_lot` is what was transcribed when receiving the shipment. The other sheet's `lot_id` is the reading from the report. The tool preserves both even when they differ. Use text cells for IDs to retain leading zeros. A named manufacturer or report source may supply the issuer when it identifies the issuing organization.
 
 The tab order does not matter. The reader ignores capitalization in sheet names, rejects empty data tables and rejects extra nonempty sheets. The 10,000-record limit applies across the workbook. For single-table inputs, `load_trace_records` returns the records and `None`. Give separate tables to `trace(receipts, reports)` or use the CLI's `--coa` option.
+
+## Existing receipt templates
+
+**Goods receiving log.** In Batch traceability, use the [SeqLine Bio goods receiving log](https://seqline.bio/resources#tool-receiving) with a single sheet named **Receiving**. Keep the title in B2 and the column names in B7:Q7. Enter receipts from row 8 onward. Only the original formulas in J and M are allowed. The reader skips them without evaluating them. It compares the lot numbers and the expected and received vial counts directly. To link a report table, add `issuer` in R7 and `coa_id` in S7.
+
+**Batch traceability CSV.** The [receipt CSV](https://seqline.bio/resources#tool-traceability) can be checked on its own. Keep the original column names. In Batch traceability, the toolkit recognizes the complete template and reads `item` as the product name. To compare names across files, add `issuer` to the receipt, fill in `coa_id` and include `product_name` in the COA table. For other receipt layouts use `product_name` directly.
+
+For either format, copy the issuer and report number from the original report for each receipt. The toolkit never assumes that the supplier issued the report.
 
 ## Data contracts and output
 
@@ -98,7 +113,7 @@ Normalized field values are strings. The importer adds `_source` and `_row` inte
 
 Batch findings retain receipt identifiers and lot readings. Linked rows include `report_source`, `report_row` and `report_lot`. Workbook references include the tab name, for example `trace-demo.xlsx#COAs`. Review identifiers before sharing an export. Excel exports include filter controls and keep the header visible while scrolling.
 
-CSV exports prefix potentially executable spreadsheet text with an apostrophe. Use JSON for exact normalized strings, or XLSX for literal text cells. For large exports, use JSON or CSV. XLSX output is limited to 10,000 records, 256 columns, 250,000 data cells and 8 MiB of text. Original workbook layouts, styles and formulas are outside the exchange format.
+CSV exports prefix potentially executable spreadsheet text with an apostrophe. Use JSON for exact normalized strings, or XLSX for literal text cells. The browser supports up to 50,000 findings per run. XLSX output is limited to 10,000 records, 256 columns, 250,000 data cells, 32,767 characters per cell and 8 MiB of text. For larger exports, use JSON or CSV. Original workbook layouts, styles and formulas are outside the exchange format.
 
 ## Reproduce the regression suite
 

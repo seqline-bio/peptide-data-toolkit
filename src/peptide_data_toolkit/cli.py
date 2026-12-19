@@ -43,13 +43,17 @@ def main(argv=None):
             mapping = json.loads(args.mapping.read_text(encoding="utf-8-sig"))
             if not isinstance(mapping, dict) or not all(isinstance(v, str) and v.strip() for v in mapping.values()):
                 raise ValueError("Use a JSON object mapping original column names to nonempty strings.")
-        if args.task == "trace" and args.coa is None:
-            receipts, reports = read(args.file, mapping, load_trace_records)
-            results = trace(receipts, reports)
-        elif args.task in ("compare", "trace"):
+        if args.task in ("compare", "trace"):
             other = args.other if args.task == "compare" else args.coa
-            rows, later = read(args.file, mapping), read(other, mapping)
-            if args.file.name == other.name:
+            if args.task == "trace":
+                rows, later = read(args.file, mapping, load_trace_records)
+            else:
+                rows, later = read(args.file, mapping), None
+            if other is not None:
+                if later is not None:
+                    raise ValueError("Use a receipt-only file with a separate COA table.")
+                later = read(other, mapping)
+            if other is not None and args.file.name == other.name:
                 for prefix, group in (("A", rows), ("B", later)):
                     for row in group:
                         row["_source"] = prefix + " - " + row["_source"]

@@ -1,20 +1,42 @@
-# Peptide Data Toolkit
+---
+title: How to Check a Peptide COA in Excel or CSV
+description: Check peptide COA tables in your browser or with Python. Try a fictional Excel example, trace a lot mismatch to its source rows and export the findings.
+---
 
-Review structured certificates of analysis (COAs), reconcile lots on receipt, compare document revisions, or convert a supplier table. Anyone can use the toolkit without an account. All examples are fictional.
+# How to Check a Peptide COA in Excel or CSV
 
-## Try a receipt check
+Use [Peptide Data Toolkit](https://tools.seqline.bio/) to check a peptide certificate of analysis (COA) against the dates, quantities and limits in your table. This open-source software from [SeqLine Bio](https://seqline.bio/about) processes your files locally. You can use the browser without an account or a Python installation.
 
-Open **Batch traceability** to load the fictional Excel example. Four receipt lines link to four reports. The first line has a packing list discrepancy. The second is missing that reading. The third agrees across all sources. Search for `PO-1044` and select the fourth line. The label, receipt COA and packing list agree, but the linked COA shows a different lot. Open the receipt and report sections for their original file names, rows and fields.
+## Check a COA table
 
-Select **Excel template** for a blank workbook. Keep the **Receipts** and **COAs** tab names and use the [specified columns](data.md). Select **One file** for this workbook or a single receipt table. If you already have two separate tables, select **Two files** and choose the receipt file first and the COA file second. The app clears sample inputs as soon as you select your own file.
+1. Prepare an Excel (.xlsx), CSV, TSV or JSON table with [one record per report or test](data.md#prepare-records-for-review). Keep the original document.
+2. Open the [peptide COA checker](https://tools.seqline.bio/). Select your table to replace the fictional sample and start the check.
+3. Open a finding to see the source row. Check the values against the original before acting on a flag.
+4. Use **Export** for CSV, Excel or JSON. Filters change the view. Exports include every result row, subject to the [output limits](data.md#data-contracts-and-output).
 
-The four tools each provide sample data. To use your own records, select a local file, or both files for a comparison. The browser runs the selected tool automatically once the inputs are available. Search the results and filter findings by status. **Export** saves all result rows as CSV, Excel or JSON, including rows hidden by filters.
+### Can I check a PDF certificate directly?
 
-The web app loads its code and example files from its host. Your selected files are processed locally. Review findings before sharing them, because they may contain filenames, batch identifiers and source values. For a fully offline review, use an installed copy of the Python package.
+The checker reads structured tables. Copy the relevant fields from the PDF or scan into a table and verify the transcription against the original before importing.
+
+## Trace a lot mismatch in a fictional workbook
+
+Open the [batch traceability demo](https://tools.seqline.bio/batch-traceability/), search for `PO-1044` and open the matching record. In this fictional example, the label, receipt COA and packing list in **Receipts** row 5 all say `DEMO-LOT-10`. The report in **COAs** row 2 says `DEMO-LOT-11`. [See how a linked report can have a different lot](rules.md#why-can-a-linked-coa-have-a-different-lot-number).
+
+Download the [Excel template](https://tools.seqline.bio/examples/trace-template.xlsx) for your own records. Preserve the **Receipts** and **COAs** tab names and [required columns](data.md#linked-receipt-workbook). Select **One file** for this workbook or a single receipt table. For **Two files**, choose the receipt table first and the COA table second.
+
+## Choose the right tool
+
+- [Batch traceability](https://tools.seqline.bio/batch-traceability/) compares the readings on a label, packing list and report.
+- [COA comparison](https://tools.seqline.bio/coa-comparison/) shows what changed between two sets of records from the same issuer.
+- [Data conversion](https://tools.seqline.bio/data-converter/) standardizes headers and exports supplier tables in a new format.
+
+## Where do my files go?
+
+Your browser downloads the app and fictional examples on first use. Once cached, the app can work offline. Selected files stay in your browser. Exports may contain filenames, batch IDs and source values. Review them before sharing. An installed copy of the Python package also runs offline.
 
 ## Install from source
 
-Use Python 3.10 or later. From the source directory containing `pyproject.toml`, create and activate an environment, then install the package.
+Download the [source ZIP](https://tools.seqline.bio/source.zip) or clone the [GitHub repository](https://github.com/seqline-bio/peptide-data-toolkit). Use Python 3.10 or later. From the source directory containing `pyproject.toml`, create and activate an environment, then install the package.
 
 ```sh
 python3 -m venv .venv
@@ -27,7 +49,7 @@ On Windows, use `py -m venv .venv` and `.venv\Scripts\Activate.ps1` in PowerShel
 
 ## Command line
 
-Try the examples from the source directory. Default output is JSON on standard output.
+Try the fictional examples from the source directory. Default output is JSON on standard output.
 
 ```sh
 peptide-data check examples/coa.csv
@@ -39,8 +61,8 @@ peptide-data convert examples/vendor.csv -o normalized.xlsx
 
 | Command | What to look for |
 | --- | --- |
-| `check` | The Birch test date precedes manufacture. Cedar exceeds the written limit. |
-| `trace` | The first row has a lot mismatch despite the correct vial count. |
+| `check` | The fictional Birch record has a test date before manufacture. The fictional Cedar record exceeds its written limit. |
+| `trace` | The first fictional receipt has a lot mismatch despite the correct vial count. |
 | `compare` | Birch has a new revision and test date. Cedar is unchanged, so its existing discrepancy requires a separate `check`. |
 | `convert` | The normalized rows retain zero-padded batch identifiers. Generic purity remains separate from HPLC peak area. |
 

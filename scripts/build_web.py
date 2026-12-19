@@ -10,7 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 # Build both demo layouts from one set of fictional records.
 sys.path.insert(0, str(Path("src").resolve()))
-from peptide_data_toolkit import export_records, load_trace_records
+from peptide_data_toolkit import __version__, export_records, load_trace_records
+from tool_pages import PAGES, render_tools, discovery_files
 
 site = Path("site")
 web = Path("web")
@@ -19,7 +20,10 @@ runtime = site / "runtime"
 runtime.mkdir(exist_ok=True)
 for name in ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip"):
     shutil.copyfile(modules / "pyodide" / name, runtime / name)
-for name in ("index.html", "style.css", "lattice.svg", "mark.svg", "bridge.py"):
+if json.loads(Path("package.json").read_text())["version"] != __version__:
+    raise ValueError("Web and Python version mismatch")
+render_tools(site, __version__)
+for name in ("share.png", "style.css", "lattice.svg", "mark.svg", "bridge.py"):
     shutil.copyfile(web / name, site / name)
 font = modules / "@fontsource-variable/inter"
 shutil.copyfile(font / "files/inter-latin-wght-normal.woff2", site / "inter.woff2")
@@ -57,13 +61,15 @@ for p in licenses:
     notice += "\n" + p.parent.name + "/" + p.name + "\n" + p.read_text()
 (site / "licenses.txt").write_text(notice)
 subprocess.run([sys.executable, "-m", "mkdocs", "build", "--strict"], check=True)
+discovery_files(site)
 
 # An explicit release manifest keeps local working files out of the public source download.
 with ZipFile(site / "source.zip", "w") as archive:
     for f in sorted(Path("web/source-files.txt").read_text().splitlines()):
         if f:
             include(archive, f, "peptide-data-toolkit/" + f)
-assets = ["app.js","worker.js","index.html","inter.woff2","mark.svg","lattice.svg",
+assets = [p["path"] + "index.html" for p in PAGES.values()]
+assets += ["app.js","worker.js","share.png","robots.txt","llms.txt","sitemap.xml","inter.woff2","mark.svg","lattice.svg",
           "style.css","bridge.py","toolkit.zip","licenses.txt","source.zip"]
 assets += sorted(p.as_posix()[5:] for folder in ["examples","runtime","docs"]
                  for p in (site / folder).rglob("*") if p.is_file())
@@ -72,6 +78,7 @@ for asset in assets:
     digest.update(asset.encode())
     digest.update((site / asset).read_bytes())
 sw = (web / "sw.js").read_text()
-(site / "sw.js").write_text(sw.replace("ASSET_LIST", json.dumps(assets)).replace(
+(site / "sw.js").write_text(sw.replace("RELEASE_QUERY", json.dumps("?v=" + __version__)).replace(
+    "ASSET_LIST", json.dumps(assets)).replace(
     "RELEASE_HASH", json.dumps(digest.hexdigest()[:16])))
 (site / ".nojekyll").touch()

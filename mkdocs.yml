@@ -1,4 +1,9 @@
 site_name: Peptide Data Toolkit
+site_url: https://tools.seqline.bio/docs/
+site_author: SeqLine Bio
+repo_url: https://github.com/seqline-bio/peptide-data-toolkit
+extra:
+  toolkit_version: "0.2.1"
 site_dir: site/docs
 docs_dir: docs
 plugins: []

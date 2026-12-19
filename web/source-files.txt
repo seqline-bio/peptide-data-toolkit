@@ -29,6 +29,7 @@ schemas/coa.schema.json
 schemas/finding.schema.json
 schemas/trace.schema.json
 scripts/build_web.py
+scripts/tool_pages.py
 src/peptide_data_toolkit/__init__.py
 src/peptide_data_toolkit/__main__.py
 src/peptide_data_toolkit/cli.py
@@ -46,6 +47,7 @@ web/bridge.py
 web/index.html
 web/lattice.svg
 web/mark.svg
+web/share.png
 web/source-files.txt
 web/style.css
 web/sw.js
