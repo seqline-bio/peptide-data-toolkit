@@ -4,18 +4,25 @@ build-backend = "hatchling.build"
 
 [project]
 name = "peptide-data-toolkit"
-version = "0.2.0"
-description = "Local, cross-supplier consistency checks for research peptide documents and batch records"
+version = "0.2.1"
+description = "Local consistency checks for research peptide COA tables and batch records"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{name="SeqLine Bio"}]
-keywords = ["batch", "traceability", "certificate-of-analysis", "data-quality"]
+keywords = ["peptides", "coa", "certificate-of-analysis", "batch-traceability", "data-validation", "excel"]
 dependencies = ["openpyxl==3.1.5", "et-xmlfile==2.0.0"]
 
+[project.urls]
+Homepage = "https://tools.seqline.bio/"
+Documentation = "https://tools.seqline.bio/docs/"
+Repository = "https://github.com/seqline-bio/peptide-data-toolkit"
+Issues = "https://github.com/seqline-bio/peptide-data-toolkit/issues"
+Releases = "https://github.com/seqline-bio/peptide-data-toolkit/releases"
+
 [project.optional-dependencies]
-dev = ["jsonschema>=4.20,<5", "build>=1.2", "mkdocs>=1.6,<2", "hatchling>=1.26"]
+dev = ["Jinja2>=3.1,<4", "jsonschema>=4.20,<5", "build>=1.2", "mkdocs>=1.6,<2", "hatchling>=1.26"]
 
 [project.scripts]
 peptide-data = "peptide_data_toolkit.cli:main"

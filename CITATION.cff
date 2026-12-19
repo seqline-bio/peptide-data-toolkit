@@ -2,8 +2,11 @@ cff-version: 1.2.0
 type: software
 message: "Please cite the toolkit version and revision used for your review."
 title: "Peptide Data Toolkit"
-version: "0.2.0"
+version: "0.2.1"
+url: "https://tools.seqline.bio/"
+repository-code: "https://github.com/seqline-bio/peptide-data-toolkit"
 authors:
   - name: "SeqLine Bio"
+    website: "https://seqline.bio/about"
 license: MIT
-abstract: "Local tools for structured research peptide document checks, batch reconciliation and file conversion."
+abstract: "Open-source software for checking research peptide COA tables, tracing receipt lots to reports and comparing document revisions locally."

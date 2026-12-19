@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Open each tool at a dedicated URL. Existing demo links still work. Read the instructions, fictional examples, document limits and source links before the browser engine finishes loading.
+- Trace the original Goods receiving log without evaluating its helper formulas. Keep source row references and supply the actual report issuer and COA ID for linked checks.
+- Compare the product name in the original Batch traceability CSV with the linked COA when both names are provided.
+- Distinguish report links from lot agreement and show when a result needs manual comparison. Mark fictional result rows and keep the interactive table out of Google snippets.
+- Add canonical pages, share metadata, software and documentation attribution, static navigation, sitemaps and a plain-text guide.
+
 ## 0.2.0
 
 - Link receipt lines to COA rows by named issuer and report number. Review mismatched lots and products, missing evidence and ambiguous reports separately.
