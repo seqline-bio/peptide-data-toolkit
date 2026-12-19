@@ -14,6 +14,8 @@ docs/index.md
 docs/rules.md
 examples/coa.csv
 examples/revised.csv
+examples/trace-demo.xlsx
+examples/trace-template.xlsx
 examples/trace.csv
 examples/vendor.csv
 licenses/CPython.txt
@@ -36,6 +38,8 @@ tests/test_benchmark.py
 tests/test_cli.py
 tests/test_core.py
 tests/test_formats.py
+tests/test_trace_link.py
+tests/test_trace_workbook.py
 tsconfig.json
 web/app.ts
 web/bridge.py

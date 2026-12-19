@@ -43,7 +43,7 @@ const get = <T extends HTMLElement = HTMLElement>(id:string) => document.getElem
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i=>i.replaceWith(icon(i.dataset.icon!)))
 const tools = {
   check:['COA checker','Check batch identifiers, dates and results against the limits in your file.','coa.csv','Check results'],
-  trace:['Batch traceability','Match label, COA and packing list lots against your receiving records.','trace.csv','Trace results'],
+  trace:['Batch traceability','Trace each receipt to its COA by issuer and report number.','trace-demo.xlsx','Trace results'],
   compare:['Report comparison','Compare two sets of records from the same issuer and review the changes.','coa.csv','Comparison results'],
   convert:['Data converter','Standardize column names and export your records as CSV, Excel or JSON.','vendor.csv','Data preview']
 }
@@ -55,7 +55,9 @@ let mode:Mode='check', files: (File|null)[]=[], samples=false, worker:Worker|und
 let id=0, rows: Row[]=[], columns:string[]=[], counts:number[]=[], filter='all', page=0, found:number[]=[]
 const pageSize=20, search=get<HTMLInputElement>('search'), dialog=get<HTMLDialogElement>('modal')
 const exportButton=get<HTMLButtonElement>('exportBtn')
-const sampleName=(i:number)=>i?'revised.csv':tools[mode][2]
+const sampleName=(i:number)=>mode==='trace' && files.length===2
+  ?(i?'trace-coas.csv':'trace-receipts.csv')
+  :i?'revised.csv':tools[mode][2]
 const plural=(n:number, label:string)=>n.toLocaleString('en')+' '+label+(n===1?'':'s')
 function modal(title:string, ...body:HTMLElement[]) {
   get('modalTitle').textContent=title
@@ -84,10 +86,10 @@ function reset() {
   menu(false)
   exportButton.disabled=false
 }
-async function openSample() {
+async function openSample(paired=false) {
   reset()
   const job=id
-  files=mode==='compare'?[null,null]:[null]
+  files=mode==='compare' || paired?[null,null]:[null]
   samples=true
   inputs()
   get('loading').hidden=false
@@ -119,9 +121,21 @@ function setMode() {
   get('lead').textContent=lead
   get('resultTitle').textContent=tools[mode][3]
   get('results').classList.toggle('preview',mode==='convert')
-  search.placeholder=mode==='convert'?'Search records':'Search results'
+  get('traceOptions').hidden=mode!=='trace'
+  search.placeholder=mode==='trace'?'Lot, PO or COA ID':mode==='convert'?'Search records':'Search results'
   openSample()
 }
+function traceMode(paired:boolean) {
+  if(mode!=='trace' || paired===(files.length===2))return
+  if(samples)return openSample(paired)
+  // Never pair a user's file with demo data or reuse a COA from an earlier review.
+  const receipt=files.length===1 && counts.length!==1?null:files[0]
+  files=paired?[receipt,null]:[receipt]
+  samples=false
+  run()
+}
+get('oneFile').onclick=()=>traceMode(false)
+get('twoFiles').onclick=()=>traceMode(true)
 function choose(i:number, file:File|null) {
   if(samples)files=files.map(()=>null)
   files[i]=file
@@ -129,6 +143,12 @@ function choose(i:number, file:File|null) {
   run()
 }
 function inputs() {
+  const paired=mode==='trace' && files.length===2
+  if(mode==='trace'){
+    get('oneFile').setAttribute('aria-pressed',String(!paired))
+    get('twoFiles').setAttribute('aria-pressed',String(paired))
+    get('traceHelp').textContent=paired?'Choose a receipt table and a separate COA table.':'Use a receipt table or an Excel workbook with Receipts and COAs sheets.'
+  }
   get('sampleArea').hidden=files.some(Boolean)
   get('inputs').replaceChildren(...files.map((file,i)=>{
     const container=node('div','', 'inputRow'+(file?' selected':''))
@@ -137,10 +157,10 @@ function inputs() {
     input.type='file'
     input.accept='.csv,.tsv,.xlsx,.json'
     input.onchange=()=>{if(input.files?.length)choose(i,input.files[0])}
-    const name=mode==='compare'?(i?'Later file':'Earlier file'):'Input file'
+    const name=mode==='compare'?(i?'Later file':'Earlier file'):paired?(i?'COA file':'Receipt file'):'Input file'
     const browse=button(name,()=>input.click(),'drop')
     const copy=node('div')
-    const first=node('div',mode==='compare'?name+' · ':'')
+    const first=node('div',files.length===2?name+' · ':'')
     first.append(node('strong','Browse'),' or drop a file here')
     copy.append(first,node('small','CSV, TSV, XLSX or JSON · Up to 5 MB'))
     browse.append(icon('upload'),copy)
@@ -160,7 +180,14 @@ function inputs() {
       filename.title=file.name
       if(samples)filename.append(node('span','Sample','sample'))
       const summary=node('div','','summary')
-      summary.append(filename,node('small', counts.length?plural(counts[i],'record')+(samples?' · Fictional data':' · Local file'):(files.every(Boolean)?'Reading file…':'Waiting for second file')))
+      let caption=files.every(Boolean)?'Reading file…':'Waiting for second file'
+      if(counts.length){
+        const count=mode==='trace'?plural(counts[i],i?'COA row':'receipt row'):plural(counts[i],'record')
+        caption=mode==='trace' && !paired && counts.length===2
+          ?count+' · '+plural(counts[1],'COA row')
+          :count+(samples?' · Fictional data':' · Local file')
+      }
+      summary.append(filename,node('small',caption))
       info.append(kind,summary)
       if(samples){
         const link=node('a','','iconButton')
@@ -181,9 +208,10 @@ function run() {
   inputs()
   if(files.some(f=>!f)){
     get('empty').hidden=false
-    get('empty').querySelector('p')!.textContent=mode==='compare'?'Choose both files to start the comparison.':'Choose a file or try the sample data.'
+    get('empty').querySelector('p')!.textContent=mode==='compare'?'Choose both files to start the comparison.':files.length===2?'Choose both files to trace your receipts.':'Choose a file or try the sample data.'
     const dl=get<HTMLAnchorElement>('template')
     dl.href='./examples/'+sampleName(0)
+    dl.textContent=mode==='trace' && files.length===2?'Download sample receipts':'Download sample'
     return
   }
   if(files.some(f=>f!.size>5*1024*1024))return message('A file exceeds 5 MiB. Split it into smaller files.')
@@ -202,6 +230,26 @@ function run() {
       link.download='peptide-'+mode+'.'+data.fmt
       link.click()
       setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+    } else if(data.kind==='detail' && mode==='trace'){
+      const trail=node('dl','','trail')
+      const lot=(label:string,value?:string)=>trail.append(node('dt',label),node('dd',value||'Missing'))
+      lot('Label',data.record.label_lot)
+      lot('Receipt COA',data.record.coa_lot)
+      lot('Packing list',data.record.packing_list_lot)
+      if(data.record.independent_lot || data.record.independent_report_id)lot('Independent report',data.record.independent_lot)
+      if(data.report)lot('Linked COA',data.report.lot_id)
+      const sections:HTMLElement[]=[node('p',data.finding,'traceFinding'),trail]
+      const evidence=(label:string,record:Row,source:string,line:number)=>{
+        const section=node('details'), fields=node('dl')
+        for(const [key,value] of Object.entries(record))fields.append(node('dt',key.replaceAll('_',' ')),node('dd',value||'—'))
+        const title=node('summary',label)
+        title.append(node('small',source+' · Row '+line))
+        section.append(title,fields)
+        sections.push(section)
+      }
+      evidence('Receipt',data.record,data.source,data.line)
+      if(data.report)evidence('Linked COA',data.report,data.reportSource,data.reportLine)
+      modal('Batch trace',...sections)
     } else if(data.kind==='detail'){
       const dl=node('dl')
       if(data.before){
@@ -220,8 +268,14 @@ function run() {
     } else {
       counts=data.counts;rows=data.rows;columns=data.columns
       inputs()
+      get('demoNotice').hidden=!samples || mode==='convert'
       get('results').hidden=false
-      get('total').textContent=mode==='convert'?plural(columns.length,'column'):plural(rows.length,'finding')
+      if(mode==='trace' && counts.length===2){
+        const linked=new Set(rows.filter(r=>r.report_source).map(r=>r.row)).size
+        get('total').textContent=linked+' of '+counts[0]+' linked'
+      } else {
+        get('total').textContent=mode==='convert'?plural(columns.length,'column'):plural(rows.length,'finding')
+      }
       showFilters()
       update()
     }
@@ -257,7 +311,8 @@ function update() {
 }
 function render() {
   const preview=mode==='convert'
-  const heads=preview?['Row', ...columns]:['Status','Lot / source','Field','Finding']
+  const heads=preview?['Row', ...columns]:mode==='trace'
+    ?['Status','Lot / receipt','COA reference','Finding']:['Status','Lot / source','Field','Finding']
   const tr=node('tr')
   heads.forEach(label=>tr.append(node('th',label)))
   tr.append(node('th',''))
@@ -276,8 +331,15 @@ function render() {
       tag.prepend(icon(row.severity))
       status.append(tag)
       const ref=node('td',row.reference||'—','reference')
-      ref.append(node('small',row.source+' · Row '+row.row))
-      line.append(status, ref, node('td',row.field.replaceAll('_',' ')||'—','field'),node('td',row.message,'finding'))
+      const field=node('td',row.field.replaceAll('_',' ')||'—','field')
+      if(mode==='trace'){
+        ref.append(node('small',[row.receipt_id,row.purchase_order].filter(Boolean).join(' · ') || row.source+' · Row '+row.row))
+        field.textContent=row.coa_id||'No COA ID'
+        field.append(node('small',row.report_source?'Report lot '+(row.report_lot||'—'):counts.length===2?'No unique link':'Receipt only'))
+      } else {
+        ref.append(node('small',row.source+' · Row '+row.row))
+      }
+      line.append(status,ref,field,node('td',row.message,'finding'))
     }
     const last=node('td')
     const more=button('View record '+(index+1),()=>worker?.postMessage({id,kind:'detail',index}),'iconButton')
@@ -313,7 +375,7 @@ document.querySelectorAll<HTMLElement>('[data-fmt]').forEach(b=>b.onclick=()=>{
   exportButton.disabled=true
   worker?.postMessage({kind:'export',fmt:b.dataset.fmt,id})
 })
-get('try').onclick=openSample
+get('try').onclick=()=>openSample(mode==='trace' && files.length===2)
 window.onhashchange=setMode
 setMode()
 

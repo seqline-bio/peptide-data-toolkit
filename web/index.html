@@ -13,7 +13,7 @@
 <body>
 <header>
  <div class="wrap mast">
-  <a class="brand" href="./"><img src="./mark.svg" width="36" height="36" alt="">Peptide Data Toolkit<span class="version">v0.1.0</span></a>
+  <a class="brand" href="./"><img src="./mark.svg" width="36" height="36" alt="">Peptide Data Toolkit<span class="version">v0.2.0</span></a>
   <nav aria-label="Resources">
    <a aria-label="Documentation" href="./docs/" target="_blank" rel="noopener"><i data-icon="book"></i><span>Docs</span></a>
    <a href="./source.zip" download aria-label="Download source code"><i data-icon="code"></i><span>Source</span></a>
@@ -28,6 +28,14 @@
   <div class="art" aria-hidden="true"></div>
  </section>
  <section class="inputbox panel" aria-label="Input files">
+  <div id="traceOptions" hidden>
+   <div class="traceModes" role="group" aria-label="Receipt source">
+    <button id="oneFile" aria-pressed="true">One file</button>
+    <button id="twoFiles" aria-pressed="false">Two files</button>
+   </div>
+   <p id="traceHelp"></p>
+   <a href="./examples/trace-template.xlsx" download><i data-icon="download"></i>Excel template</a>
+  </div>
   <div id="inputs"></div>
   <div id="sampleArea"><span class="or">or</span><button id="try"><i data-icon="file"></i>Try sample data</button></div>
  </section>
@@ -35,6 +43,7 @@
  <div id="error" hidden role="alert"></div>
  <div id="empty" hidden><i data-icon="table"></i><h2>Ready for your data</h2><p></p><a id="template" download>Download sample</a></div>
  <section class="panel output" id="results" aria-label="Results" hidden>
+  <p id="demoNotice" role="note" hidden><i data-icon="info"></i><span><strong>Demo data</strong> · Fictional records with intentional errors to demonstrate validation.</span></p>
   <div class="resultHead">
    <div><h2 id="resultTitle">Check results</h2><span id="total"></span></div>
    <div class="actions">

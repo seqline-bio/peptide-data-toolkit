@@ -35,6 +35,14 @@ h1{font-size:clamp(32px,3vw,40px);font-weight:685;line-height:1.2;letter-spacing
 .art{position:absolute;right:0;inset-block:0;width:39%;z-index:-1;background:url('lattice.svg') center right/contain no-repeat;pointer-events:none}
 .panel{background:#fff;border-radius:16px;border:1px solid var(--line);box-shadow:0 3px 8px rgba(28,55,96,.035)}
 .inputbox{padding:19px 22px;gap:25px}
+.inputbox:has(#traceOptions:not([hidden])){flex-wrap:wrap;row-gap:16px}
+#traceOptions{display:flex;align-items:center;gap:18px;width:100%;font-size:13px;color:var(--muted)}
+.traceModes{display:flex;flex:none;gap:2px;background:#eef3fa;border-radius:9px;padding:3px;font-weight:580}
+.traceModes button{padding:6px 13px;border-radius:7px}
+.traceModes [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 4px #123c7421}
+#traceOptions a{display:flex;align-items:center;gap:7px;flex:none;margin-left:auto;font-weight:590}
+#traceOptions a:hover{text-decoration:underline}
+#traceOptions a svg{width:16px;height:16px}
 #inputs{min-width:0;flex:auto}
 .inputRow{gap:30px}
 .inputRow+.inputRow{margin-top:15px}
@@ -62,6 +70,9 @@ small{display:block;color:var(--muted);font-size:12px;line-height:1.55;font-weig
 #empty p{margin:6px 0 12px}
 #error{background:#fff0ee;border:1px solid #ffd6d6;padding:20px;border-radius:12px;margin-top:18px;color:#ac2836;overflow-wrap:anywhere}
 .output{margin-top:22px}
+#demoNotice{display:flex;align-items:flex-start;gap:10px;padding:13px 25px;background:#eaf2ff;color:#173f80;border-bottom:1px solid #ccdefb;border-radius:15px 15px 0 0;font-weight:500}
+#demoNotice svg{margin-top:1px;width:19px;height:19px;color:var(--blue)}
+#demoNotice strong{color:#104cbe;font-weight:720;white-space:nowrap}
 .resultHead{padding:22px 25px 0;gap:16px}
 .resultHead>div{gap:12px}
 h2{font-weight:650;letter-spacing:-.55px;font-size:21px}
@@ -101,7 +112,7 @@ td{color:#344968}
 tbody tr:hover{background:#f9fbff;cursor:pointer}
 td.reference{font-weight:590;letter-spacing:.05px;color:#213c60;font-size:13px}
 td.reference small{font-size:11.5px;margin-top:1px}
-td.field:first-letter{ text-transform:uppercase}
+td.field:not(:has(small)):first-letter{text-transform:uppercase}
 td.field{font-size:13px}
 .status{display:inline-flex;color:var(--tone);background:var(--fill);font-size:12px;gap:5px;padding:4px 9px;border-radius:7px;font-weight:590}
 .status svg{width:15px;height:15px}
@@ -120,6 +131,12 @@ dialog{border:0;color:var(--ink);width:min(560px,95%);background:white;box-shado
 dialog::backdrop{background:#081f4355}
 dialog>div{padding:18px 24px;background:white;border-bottom:1px solid var(--line);position:sticky;top:0}
 dialog section{padding:6px 24px 18px}
+dialog .traceFinding{overflow-wrap:anywhere}
+dialog .trail{background:#eff5ff;border-radius:10px;padding:3px 6px;margin:10px 0 18px}
+.trail dd{font-weight:620;color:#143d84}
+.trail dd:last-child,.trail dt:last-of-type{border-bottom:none}
+dialog summary{cursor:pointer;font-weight:620;padding:9px 0}
+dialog small{overflow-wrap:anywhere;margin-left:16px}
 dialog p{margin:14px 0}
 dl{display:grid;grid-template-columns:40% 60%;overflow-wrap:anywhere}
 dd,dt{padding:10px 8px;border-bottom:1px solid var(--line)}
@@ -141,10 +158,16 @@ th:first-child,td:first-child{width:19%}
 .intro{padding:20px 0}.intro h1{font-size:30px;letter-spacing:-1px}#lead{font-size:14px}
 .inputbox,.inputRow{align-items:stretch;flex-direction:column;gap:12px}
 .inputbox{padding:13px}.file{padding:0 0 0 3px}
+#traceOptions{flex-wrap:wrap;gap:9px;font-size:12px}
+#traceHelp{order:1;width:100%}
+.traceModes button{padding:6px 9px}
+#traceOptions a{gap:4px}
+td.field small{display:inline;margin-left:8px}
 .drop{min-height:72px;font-size:13px;gap:10px}.drop svg{display:block}
 .drop small,.file small{font-size:11.5px}.fileGlyph,.drop svg{width:34px;height:34px;padding:7px}
 .fileGlyph svg{width:18px;height:18px}.summary{padding-left:5px}.filename{font-size:13px}
 #sampleArea{padding:0;justify-content:center;gap:10px}.output{margin-top:14px}
+#demoNotice{padding:12px 14px;gap:8px;font-size:13px}
 .resultHead{align-items:flex-start;flex-direction:column;padding:16px 14px 0;gap:11px}.actions,.search,.search input{width:100%}
 h2{font-size:19px}.actions{justify-content:space-between}.resultHead>div{gap:8px}
 #filters{gap:6px;margin:13px 14px}.pill{font-size:11.5px;padding:4px 8px;gap:5px}.pill i{width:6px;height:6px}
@@ -158,6 +181,7 @@ td.noRows{grid-column:1/4}#tail{padding:12px 14px}.notice{align-items:flex-start
 }
 @media(max-width:410px){.mast nav a:first-child span{display:none}.mast nav{gap:12px}.brand{font-size:16px}.tools a{font-size:12px;padding-inline:4px}.inputbox{padding:11px}.drop svg{display:none}}
 @media(prefers-reduced-motion:reduce){#loading:before{animation:none}}
+@media(max-width:355px){#traceOptions a svg{display:none}.traceModes button{padding-inline:6px}}
 dl.diff{grid-template-columns:36% 32% 32%}dl.diff .changed{color:#154cbb;background:#eef5ff;font-weight:570}
 dl.diff dt:nth-child(-n+3){font-weight:670}
 @media(max-width:760px){.output:not(.preview) .field:has(+.finding){font-size:12.5px}}
