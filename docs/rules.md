@@ -1,6 +1,11 @@
-# Review rules
+---
+title: Peptide COA Review Rules and Lot Mismatch Examples
+description: Understand peptide COA check results, including lot mismatches, ambiguous reports and insufficient data. See how the toolkit reads limits, units and dates.
+---
 
-The toolkit reports discrepancies in the supplied fields. It cannot verify what was in a vial, authenticate a document, or make a purchasing decision. Preserve both versions of a disputed document and check the issuer's originals.
+# Peptide COA Review Rules
+
+Peptide Data Toolkit compares the fields in a certificate of analysis (COA) with its stated limits and checks lot numbers across receiving records. It cannot verify what was in a vial, authenticate a document, or make a purchasing decision. Preserve both versions of a disputed document and check the issuer's originals.
 
 ## Read a finding
 
@@ -12,6 +17,10 @@ The toolkit reports discrepancies in the supplied fields. It cannot verify what 
 | Consistent | `ok` | This operation found no discrepancy in the fields it could assess. |
 
 Every finding carries a `code`, `field`, `message`, `source` and `row`. A single source row can produce several findings. For nested tests, `report_tests[0].reported_result` refers to the first reported result. The row number still points to the parent record. Values are never adjusted to fit a limit.
+
+### Does “Insufficient data” mean the batch failed?
+
+No. The available evidence did not support an automatic comparison. For example, “Meets standards” gives no measurement to compare with a numeric limit. A result of `ND` cannot be counted as zero. Review the original report and ask the issuer for clarification when needed.
 
 ## COA checker
 
@@ -25,7 +34,7 @@ Every finding carries a `code`, `field`, `message`, `source` and `row`. A single
 
 The checker uses the document's own criterion. It compares a single numeric result with a stated limit, interval or symmetric tolerance. For example, `NMT 3%` includes `3%`, while `< 3%` excludes it. `NLT` means at least, and `NMT` means at most. A result outside the written limit yields `OUTSIDE_CRITERION`.
 
-| Criterion | Reported result | Interpretation |
+| Fictional criterion | Example result | Interpretation |
 | --- | --- | --- |
 | `NMT 3%` | `2.3%` | Within the written limit |
 | `NMT 3%` | `3.5%` | Outside the written limit |
@@ -45,7 +54,7 @@ Label-relative content can exceed 100%. `hplc_peak_area_pct` and `purity_percent
 
 Use [one row per receipt and lot](data.md). The tool compares `label_lot`, `coa_lot` and `packing_list_lot`. It also checks `independent_lot` and `lot_id` when supplied. When an `independent_report_id` is recorded, the corresponding lot is expected. Preserve case, leading zeros and punctuation. A field that differs from the first available lot reading produces `LOT_MISMATCH`. The tool cannot identify which document is correct.
 
-If any quantity is present, provide all three counts. `COUNT_MISMATCH` means that `packs × vials_per_pack` differs from `received_vials`. Investigate partial deliveries and packing arrangements before recording a discrepancy.
+For standard receipts, enter `packs`, `vials_per_pack` and `received_vials` together if any count is supplied. The toolkit multiplies packs by vials per pack and compares the total with the received count. The [goods receiving log](data.md#existing-receipt-templates) records expected and received vials directly. Both formats use `COUNT_MISMATCH` when the counts disagree. Check partial deliveries and packing arrangements before acting on a discrepancy.
 
 ### Linking a report
 
@@ -54,6 +63,10 @@ Supply both [receipt and report tables](data.md#linked-receipt-workbook) to chec
 Multiple tests on the same document can share an ID. When the lot, product, revision and report type agree, the first matching report row is shown. Competing identities give `AMBIGUOUS_MATCH`. The tool never chooses a revision by date or matches by position.
 
 **Linked** counts receipt rows with an identified report, including those with conflicts. The report's lot is compared with the first available receipt reading, starting with the label. A difference gives `REPORT_LOT_MISMATCH`. When both product names are present, a difference beyond capitalization gives `REPORT_PRODUCT_MISMATCH`. Missing readings remain missing. No external registry or physical label is checked.
+
+### Why can a linked COA have a different lot number?
+
+The toolkit matches the issuer and report number first. It checks the lot separately. In the [fictional Excel demo](https://tools.seqline.bio/batch-traceability/), order `PO-1044` links to a report with lot `DEMO-LOT-11` while the label shows `DEMO-LOT-10`. Both readings stay visible. Compare the original documents with the issuer to resolve the discrepancy.
 
 ## Report comparison
 
