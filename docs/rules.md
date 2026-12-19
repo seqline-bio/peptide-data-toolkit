@@ -45,7 +45,15 @@ Label-relative content can exceed 100%. `hplc_peak_area_pct` and `purity_percent
 
 Use [one row per receipt and lot](data.md). The tool compares `label_lot`, `coa_lot` and `packing_list_lot`. It also checks `independent_lot` and `lot_id` when supplied. When an `independent_report_id` is recorded, the corresponding lot is expected. Preserve case, leading zeros and punctuation. A field that differs from the first available lot reading produces `LOT_MISMATCH`. The tool cannot identify which document is correct.
 
-If any quantity is present, provide all three counts. `COUNT_MISMATCH` means that `packs × vials_per_pack` differs from `received_vials`. Investigate partial deliveries and packing arrangements before recording a discrepancy. This operation compares readings on a row. It does not retrieve a COA by its ID or inspect physical labels.
+If any quantity is present, provide all three counts. `COUNT_MISMATCH` means that `packs × vials_per_pack` differs from `received_vials`. Investigate partial deliveries and packing arrangements before recording a discrepancy.
+
+### Linking a report
+
+Supply both [receipt and report tables](data.md#linked-receipt-workbook) to check a second source. The tool matches a named issuer and the exact report ID, after trimming surrounding whitespace. Issuer names ignore case. Report IDs retain case and leading zeros. Missing issuer or COA ID on the receipt gives `MISSING_IDENTITY`. A receipt without a corresponding report gives `NO_MATCH`. An unrelated report without a receipt produces no finding.
+
+Multiple tests on the same document can share an ID. When the lot, product, revision and report type agree, the first matching report row is shown. Competing identities give `AMBIGUOUS_MATCH`. The tool never chooses a revision by date or matches by position.
+
+**Linked** counts receipt rows with an identified report, including those with conflicts. The report's lot is compared with the first available receipt reading, starting with the label. A difference gives `REPORT_LOT_MISMATCH`. When both product names are present, a difference beyond capitalization gives `REPORT_PRODUCT_MISMATCH`. Missing readings remain missing. No external registry or physical label is checked.
 
 ## Report comparison
 
