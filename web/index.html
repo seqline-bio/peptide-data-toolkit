@@ -3,43 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Check research peptide COA tables, reconcile batch numbers, compare revisions and convert data files locally in your browser.">
+<meta name="description" content="{{ page.summary }}">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Peptide Data Toolkit</title>
-<link rel="icon" href="./mark.svg">
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js"></script>
+<title>{{ page.title }} | Peptide Data Toolkit</title>
+<link rel="canonical" href="{{ url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Peptide Data Toolkit">
+<meta property="og:title" content="{{ page.title }} | Peptide Data Toolkit">
+<meta property="og:description" content="{{ page.summary }}">
+<meta property="og:url" content="{{ url }}">
+<meta property="og:image" content="{{ origin }}share.png">
+<meta property="og:image:alt" content="Peptide Data Toolkit — open-source COA checks and batch traceability by SeqLine Bio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ page.title }} | Peptide Data Toolkit">
+<meta name="twitter:description" content="{{ page.summary }}">
+<meta name="twitter:image" content="{{ origin }}share.png">
+<script type="application/ld+json">{{ schema | tojson }}</script>
+<link rel="icon" href="{{ root }}mark.svg">
+<link rel="stylesheet" href="{{ root }}style.css?v={{ version }}">
+<script type="module" src="{{ root }}app.js?v={{ version }}"></script>
 </head>
-<body>
+<body data-mode="{{ mode }}">
 <header>
  <div class="wrap mast">
-  <a class="brand" href="./"><img src="./mark.svg" width="36" height="36" alt="">Peptide Data Toolkit<span class="version">v0.2.0</span></a>
+  <a class="brand" href="{{ root }}"><img src="{{ root }}mark.svg" width="36" height="36" alt="">Peptide Data Toolkit<span class="version">v{{ version }}</span></a>
   <nav aria-label="Resources">
-   <a aria-label="Documentation" href="./docs/" target="_blank" rel="noopener"><i data-icon="book"></i><span>Docs</span></a>
-   <a href="./source.zip" download aria-label="Download source code"><i data-icon="code"></i><span>Source</span></a>
+   <a aria-label="Documentation" href="{{ root }}docs/" target="_blank" rel="noopener"><i data-icon="book"></i><span>Docs</span></a>
+   <a href="{{ root }}source.zip" download aria-label="Download source code"><i data-icon="code"></i><span>Source</span></a>
    <button id="privacy" aria-label="Local processing"><i data-icon="lock"></i><span>Local processing</span></button>
   </nav>
  </div>
 </header>
 <main class="wrap">
- <nav class="tools" aria-label="Tools" id="tools"></nav>
+ <nav class="tools" aria-label="Tools" id="tools">
+  {% for key, item in pages.items() -%}
+  <a href="{{ root }}{{ item.path }}" data-tool="{{ key }}"{% if mode == key %} aria-current="page"{% endif %}><i data-icon="{{ key }}"></i>{{ item.label }}</a>
+  {% endfor -%}
+ </nav>
  <section class="intro">
-  <div><h1 id="title">COA checker</h1><p id="lead">Review batch identifiers, dates and results against the limits in your file.</p></div>
+  <div><h1 id="title">{{ page.heading }}</h1><p id="lead">{{ page.intro }}</p></div>
   <div class="art" aria-hidden="true"></div>
  </section>
  <section class="inputbox panel" aria-label="Input files">
-  <div id="traceOptions" hidden>
+  <div id="traceOptions"{% if mode != 'trace' %} hidden{% endif %}>
    <div class="traceModes" role="group" aria-label="Receipt source">
     <button id="oneFile" aria-pressed="true">One file</button>
     <button id="twoFiles" aria-pressed="false">Two files</button>
    </div>
-   <p id="traceHelp"></p>
-   <a href="./examples/trace-template.xlsx" download><i data-icon="download"></i>Excel template</a>
+   <p id="traceHelp">Use a receipt table or an Excel workbook with Receipts and COAs sheets.</p>
+   <a href="{{ root }}examples/trace-template.xlsx" download><i data-icon="download"></i>Excel template</a>
   </div>
   <div id="inputs"></div>
-  <div id="sampleArea"><span class="or">or</span><button id="try"><i data-icon="file"></i>Try sample data</button></div>
+  <div id="sampleArea" hidden><span class="or">or</span><button id="try"><i data-icon="file"></i>Try sample data</button></div>
  </section>
- <div id="loading" role="status">Loading the local checker…</div>
+ <div class="formats">Excel (.xlsx), CSV, TSV or JSON · 5 MiB per file. Transcribe PDFs and scans first. <a href="{{ root }}docs/data/">Input requirements</a></div>
+ <div id="loading" hidden role="status">Loading the local checker…</div>
  <div id="error" hidden role="alert"></div>
  <div id="empty" hidden><i data-icon="table"></i><h2>Ready for your data</h2><p></p><a id="template" download>Download sample</a></div>
  <section class="panel output" id="results" aria-label="Results" hidden>
@@ -55,13 +73,28 @@
    </div>
   </div>
   <div id="filters" aria-label="Filter by status"></div>
-  <div class="tableWrap"><table><thead id="theads"></thead><tbody id="rows"></tbody></table></div>
+  <p id="reviewNote" hidden></p>
+  <div class="tableWrap" data-nosnippet><table><thead id="theads"></thead><tbody id="rows"></tbody></table></div>
   <div id="tail"><span id="range" aria-live="polite"></span><div class="pagination"><button id="prev" aria-label="Previous page">‹</button><span id="page"></span><button id="next" aria-label="Next page">›</button></div></div>
  </section>
  <div class="notice"><i data-icon="info"></i><span>Checks cover the supplied records only. They cannot confirm authenticity, product quality or suitability for use.</span></div>
- <noscript>This tool needs JavaScript and WebAssembly. Download the source for the offline Python version.</noscript>
+ <noscript>This tool needs JavaScript and WebAssembly. <a href="{{ root }}docs/">Use the Python guide</a> to work offline.</noscript>
+ <section class="explain" aria-labelledby="how">
+  <div><h2 id="how">{{ page.question }}</h2><p>{{ page.answer }}</p>
+   <a href="{{ root }}docs/{{ page.guide }}">{{ page.link }} <span aria-hidden="true">↗</span></a>
+  </div>
+  <div><h2>Try the fictional example</h2><p>{{ page.example }}</p>
+   {% if mode == 'trace' %}<a href="{{ root }}examples/trace-demo.xlsx" download>Download example workbook</a>
+   {% else %}<a href="{{ root }}docs/">Read the user guide</a>{% endif %}
+  </div>
+ </section>
 </main>
-<footer class="wrap"><span>Maintained by <strong>SeqLine Bio</strong></span><a href="./licenses.txt" target="_blank" rel="noopener">Open source licenses <i data-icon="external"></i></a></footer>
+<footer class="wrap">
+ <span>Maintained by <a href="https://seqline.bio/about">SeqLine Bio</a></span>
+ <nav aria-label="Project"><a href="{{ repo }}">GitHub repository <i data-icon="external"></i></a>
+ <a href="{{ repo }}/releases">Releases</a>
+ <a href="{{ root }}licenses.txt" target="_blank" rel="noopener">MIT &amp; dependencies</a></nav>
+</footer>
 <dialog id="modal" aria-labelledby="modalTitle"><div><h2 id="modalTitle"></h2><button id="close" aria-label="Close dialog"><i data-icon="close"></i></button></div><section id="modalBody"></section></dialog>
 </body>
 </html>

@@ -13,17 +13,20 @@ def dispatch(payload):
     opts = json.loads(payload)
     mode = opts["mode"]
     docs = []
-    for index, name in enumerate(opts["inputs"]):
-        file = Path(f"/tmp/input{index}")
-        try:
-            if mode == "trace" and len(opts["inputs"]) == 1:
+    files = [Path(f"/tmp/input{index}") for index in range(len(opts["inputs"]))]
+    try:
+        for index, (file, name) in enumerate(zip(files, opts["inputs"])):
+            if mode == "trace" and index == 0:
                 receipts, reports = load_trace_records(file.read_bytes(), name)
                 docs.append(receipts)
                 if reports is not None:
+                    if len(opts["inputs"]) > 1:
+                        raise ValueError("Use a receipt-only file with a separate COA table.")
                     docs.append(reports)
             else:
                 docs.append(load_records(file.read_bytes(), name))
-        finally:
+    finally:
+        for file in files:
             file.unlink(missing_ok=True)
     if mode == "compare":
         results = compare(*docs)

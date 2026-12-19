@@ -41,23 +41,20 @@ function button(title:string, fn:()=>void, cls='') {
 }
 const get = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i=>i.replaceWith(icon(i.dataset.icon!)))
-const tools = {
-  check:['COA checker','Check batch identifiers, dates and results against the limits in your file.','coa.csv','Check results'],
-  trace:['Batch traceability','Trace each receipt to its COA by issuer and report number.','trace-demo.xlsx','Trace results'],
-  compare:['Report comparison','Compare two sets of records from the same issuer and review the changes.','coa.csv','Comparison results'],
-  convert:['Data converter','Standardize column names and export your records as CSV, Excel or JSON.','vendor.csv','Data preview']
-}
+const mode = document.body.dataset.mode as 'check'|'trace'|'compare'|'convert'
+const asset = (path:string)=>new URL(path,import.meta.url).href
+const release = new URL(import.meta.url).search
+const sampleFiles = {check:'coa.csv',trace:'trace-demo.xlsx',compare:'coa.csv',convert:'vendor.csv'}
+const resultTitles = {check:'Check results',trace:'Trace results',compare:'Comparison results',convert:'Data preview'}
 const statuses:Record<string,string>={all:'All',conflict:'Conflict',review:'Review',unknown:'Insufficient data',ok:'Consistent'}
-type Mode=keyof typeof tools
 type Row=Record<string,string>
-const modes=Object.keys(tools) as Mode[]
-let mode:Mode='check', files: (File|null)[]=[], samples=false, worker:Worker|undefined
+let files: (File|null)[]=[], samples=false, worker:Worker|undefined
 let id=0, rows: Row[]=[], columns:string[]=[], counts:number[]=[], filter='all', page=0, found:number[]=[]
 const pageSize=20, search=get<HTMLInputElement>('search'), dialog=get<HTMLDialogElement>('modal')
 const exportButton=get<HTMLButtonElement>('exportBtn')
 const sampleName=(i:number)=>mode==='trace' && files.length===2
   ?(i?'trace-coas.csv':'trace-receipts.csv')
-  :i?'revised.csv':tools[mode][2]
+  :i?'revised.csv':sampleFiles[mode]
 const plural=(n:number, label:string)=>n.toLocaleString('en')+' '+label+(n===1?'':'s')
 function modal(title:string, ...body:HTMLElement[]) {
   get('modalTitle').textContent=title
@@ -96,7 +93,7 @@ async function openSample(paired=false) {
   try {
     const fixture=await Promise.all(files.map(async(_,i)=>{
       const name=sampleName(i)
-      const response=await fetch('./examples/'+name)
+      const response=await fetch(asset('examples/'+name))
       if (!response.ok) throw Error()
       return new File([await response.blob()], name)
     }))
@@ -105,21 +102,18 @@ async function openSample(paired=false) {
     run()
   } catch {if (job===id) message('Could not open the sample. Try again or select a local file.')}
 }
-function setMode() {
-  const hash=location.hash.slice(1) as Mode
-  mode=modes.includes(hash)?hash:'check'
-  get('tools').replaceChildren(...modes.map(m=>{
-    const a=node('a',tools[m][0])
-    a.href='#'+m
-    if(m===mode)a.setAttribute('aria-current','page')
-    a.prepend(icon(m))
-    return a
-  }))
-  const [title,lead]=tools[mode]
-  get('title').textContent=title
-  document.title=title+' · Peptide Data Toolkit'
-  get('lead').textContent=lead
-  get('resultTitle').textContent=tools[mode][3]
+// Keep bookmarked v0.2.0 links, but let the canonical document own its title and copy.
+function followLegacyLink() {
+  const hash=location.hash.slice(1)
+  const target=Array.from(document.querySelectorAll<HTMLAnchorElement>('#tools a'))
+    .find(link=>link.dataset.tool===hash)
+  if (!target || hash===mode) return false
+  location.replace(target.href)
+  return true
+}
+function start() {
+  if(followLegacyLink())return
+  get('resultTitle').textContent=resultTitles[mode]
   get('results').classList.toggle('preview',mode==='convert')
   get('traceOptions').hidden=mode!=='trace'
   search.placeholder=mode==='trace'?'Lot, PO or COA ID':mode==='convert'?'Search records':'Search results'
@@ -147,7 +141,7 @@ function inputs() {
   if(mode==='trace'){
     get('oneFile').setAttribute('aria-pressed',String(!paired))
     get('twoFiles').setAttribute('aria-pressed',String(paired))
-    get('traceHelp').textContent=paired?'Choose a receipt table and a separate COA table.':'Use a receipt table or an Excel workbook with Receipts and COAs sheets.'
+    get('traceHelp').textContent=paired?'Choose a receipt table with issuer and coa_id, then the COA table.':'Use a receipt table or an Excel workbook with Receipts and COAs sheets.'
   }
   get('sampleArea').hidden=files.some(Boolean)
   get('inputs').replaceChildren(...files.map((file,i)=>{
@@ -162,7 +156,7 @@ function inputs() {
     const copy=node('div')
     const first=node('div',files.length===2?name+' · ':'')
     first.append(node('strong','Browse'),' or drop a file here')
-    copy.append(first,node('small','CSV, TSV, XLSX or JSON · Up to 5 MB'))
+    copy.append(first,node('small','Processed locally on this device'))
     browse.append(icon('upload'),copy)
     container.append(input,browse)
     container.ondragover=e=>{e.preventDefault();browse.classList.add('over')}
@@ -191,7 +185,7 @@ function inputs() {
       info.append(kind,summary)
       if(samples){
         const link=node('a','','iconButton')
-        link.href='./examples/'+sampleName(i);link.download=sampleName(i);link.title='Download sample'
+        link.href=asset('examples/'+sampleName(i));link.download=sampleName(i);link.title='Download sample'
         link.setAttribute('aria-label','Download sample '+sampleName(i));link.append(icon('download'))
         info.append(link)
       }
@@ -210,13 +204,13 @@ function run() {
     get('empty').hidden=false
     get('empty').querySelector('p')!.textContent=mode==='compare'?'Choose both files to start the comparison.':files.length===2?'Choose both files to trace your receipts.':'Choose a file or try the sample data.'
     const dl=get<HTMLAnchorElement>('template')
-    dl.href='./examples/'+sampleName(0)
+    dl.href=asset('examples/'+sampleName(0))
     dl.textContent=mode==='trace' && files.length===2?'Download sample receipts':'Download sample'
     return
   }
   if(files.some(f=>f!.size>5*1024*1024))return message('A file exceeds 5 MiB. Split it into smaller files.')
   get('loading').hidden=false
-  worker=new Worker('./worker.js',{type:'module'})
+  worker=new Worker(asset('worker.js')+release,{type:'module'})
   worker.onerror=()=>message('The local engine could not start. Reload this page from a web server and enable WebAssembly.')
   worker.onmessage=({data})=>{
     if(data.kind==='fatal')return message('The local engine could not load. Reload this page to try again.')
@@ -269,6 +263,18 @@ function run() {
       counts=data.counts;rows=data.rows;columns=data.columns
       inputs()
       get('demoNotice').hidden=!samples || mode==='convert'
+      const note=get('reviewNote')
+      const incomparable=rows.filter(r=>r.code==='NOT_COMPARABLE').length
+      note.hidden=true
+      if(mode==='check' && incomparable){
+        note.textContent=plural(incomparable,'result')+' could not be compared automatically. “Insufficient data” does not indicate a failed test. Review the original wording, units and method.'
+        note.hidden=false
+      } else if(mode==='trace' && counts.length===2){
+        note.textContent=rows.some(r=>r.code==='MISSING_IDENTITY')
+          ?'To link a receipt, enter the report issuer and COA ID. The supplier may differ from the issuer.'
+          :'Linked means the issuer and report number match. Check lot numbers separately.'
+        note.hidden=false
+      }
       get('results').hidden=false
       if(mode==='trace' && counts.length===2){
         const linked=new Set(rows.filter(r=>r.report_source).map(r=>r.row)).size
@@ -339,7 +345,7 @@ function render() {
       } else {
         ref.append(node('small',row.source+' · Row '+row.row))
       }
-      line.append(status,ref,field,node('td',row.message,'finding'))
+      line.append(status,ref,field,node('td',(samples?'Fictional example · ':'')+row.message,'finding'))
     }
     const last=node('td')
     const more=button('View record '+(index+1),()=>worker?.postMessage({id,kind:'detail',index}),'iconButton')
@@ -376,11 +382,11 @@ document.querySelectorAll<HTMLElement>('[data-fmt]').forEach(b=>b.onclick=()=>{
   worker?.postMessage({kind:'export',fmt:b.dataset.fmt,id})
 })
 get('try').onclick=()=>openSample(mode==='trace' && files.length===2)
-window.onhashchange=setMode
-setMode()
+window.addEventListener('hashchange',followLegacyLink)
+start()
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
+  navigator.serviceWorker.register(asset('sw.js')).catch(() => {
     // The static app still works online when offline caching is unavailable.
   })
 }
