@@ -139,5 +139,77 @@ test('four tools fit phones, tablets and desktops with working docs',async({page
   }
   await page.goto('/docs/')
   await page.getByRole('link',{name:'Review rules'}).first().click()
-  await expect(page.locator('h1')).toHaveText('Review rules')
+  await expect(page.locator('h1')).toHaveText('Peptide COA Review Rules')
+})
+
+test('static pages expose distinct titles, canonicals, accessible links and metadata without JS',async({browser,request})=>{
+  const urls=['/','/batch-traceability/','/coa-comparison/','/data-converter/','/docs/','/docs/data/','/docs/rules/']
+  const base='https://tools.seqline.bio'
+  const map=await (await request.get('/sitemap.xml')).text()
+  expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1])).toEqual(urls.map(url=>base+url))
+  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: '+base+'/sitemap.xml')
+  expect(await (await request.get('/llms.txt')).text()).toContain(base+'/batch-traceability/')
+  expect((await request.get('/share.png')).headers()['content-type']).toContain('image/png')
+  const context=await browser.newContext({javaScriptEnabled:false,baseURL:'http://127.0.0.1:18766'})
+  const page=await context.newPage()
+  const titles=new Set(), summaries=new Set()
+  for(const path of urls){
+    await page.goto(path)
+    await expect(page.locator('h1')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',base+path)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content',base+path)
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content',base+'/share.png')
+    const links=await page.locator('a[href]').evaluateAll(nodes=>nodes.map(a=>(a as HTMLAnchorElement).href))
+    expect(links.filter(href=>/\/#(check|trace|compare|convert)$/.test(href))).toEqual([])
+    const description=await page.locator('meta[name="description"]').getAttribute('content')
+    expect(description?.length).toBeGreaterThan(60)
+    summaries.add(description)
+    titles.add(await page.title())
+    const data=JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
+    if(path.startsWith('/docs/')){
+      expect(data.about['@id']).toBe(base+'/#app')
+      expect(data.url).toBe(base+path)
+      expect(data.version).toBe(JSON.parse(readFileSync('package.json','utf8')).version)
+      expect(links).toContain(new URL('/batch-traceability/',page.url()).href)
+    }else{
+      const app=data['@graph'].find((item:Record<string,string>)=>item['@type']==='WebApplication')
+      expect(app['@id']).toBe(base+'/#app')
+      await expect(page.locator('.version')).toHaveText('v'+app.softwareVersion)
+      await expect(page.locator('#tools a')).toHaveCount(4)
+      await expect(page.locator('#lead')).toBeVisible()
+      await expect(page.locator('#privacy')).toBeHidden()
+      if(path==='/batch-traceability/'){
+        await expect(page.locator('#traceOptions a')).toBeVisible()
+        await expect(page.locator('.traceModes')).toBeHidden()
+      }else{
+        await expect(page.locator('.inputbox')).toBeHidden()
+      }
+      await expect(page.locator('.tableWrap[data-nosnippet]')).toHaveCount(1)
+    }
+    await page.setViewportSize({width:320,height:780})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+  }
+  expect(titles.size).toBe(urls.length)
+  expect(summaries.size).toBe(urls.length)
+  await context.close()
+})
+
+test('legacy links and canonical tool navigation work offline without stale headings',async({page,context})=>{
+  await start(page,'trace')
+  await expect(page).toHaveURL(/\/batch-traceability\/$/)
+  await expect(page.locator('h1')).toHaveText('Peptide Batch Traceability')
+  await expect(page.locator('#reviewNote')).toContainText('report number match')
+  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller))
+  await context.setOffline(true)
+  for(const route of ['compare','convert','check']){
+    await page.locator('[data-tool="'+route+'"]').click()
+    await expect(page.locator('#results')).toBeVisible()
+    await expect(page.locator('[aria-current="page"]')).toHaveAttribute('data-tool',route)
+    expect(await page.title()).toContain('Peptide Data Toolkit')
+  }
+  await page.locator('input[type=file]').setInputFiles({name:'example.csv',mimeType:'text/csv',
+    buffer:Buffer.from('lot_id,report_number,test_item,acceptance_criteria,reported_result\nA,R1,Example,NMT 10 ppm,ND')})
+  await expect(page.locator('#reviewNote')).toContainText('does not indicate a failed test')
+  await expect(page.locator('#demoNotice')).toBeHidden()
+  await expect(page.locator('#rows')).not.toContainText('Fictional example')
 })
