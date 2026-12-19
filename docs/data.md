@@ -8,7 +8,7 @@ Use a working copy of the source records. Preserve identifiers as text, includin
 | --- | --- |
 | CSV or TSV | UTF-8, with or without a byte order mark. Use one header row and a consistent number of columns. Quote text containing the delimiter. |
 | JSON | An array of objects, or an object containing one array named `records`, `rows`, `data`, `items` or `results`. Supply IDs and precision-sensitive decimals as strings. |
-| XLSX | One nonempty sheet with a header row. Use literal values. Formula cells, cell errors, macros, encrypted files and external workbook links are unsupported. |
+| XLSX | Use one nonempty sheet per file or the linked two-sheet layout for receipt tracing. Put headers first and use literal values. Formula cells, cell errors, macros, encrypted files and external workbook links are unsupported. |
 | PDF or scan | Transcribe the relevant fields to a table and verify them against the original before importing. |
 
 Each input is limited to 5 MiB, 10,000 records and 256 columns. XLSX archives also have a 32 MiB expanded-size limit and a 256-entry limit. Split large files by complete reports to keep related rows together.
@@ -69,6 +69,19 @@ For a test, supply `test_item`, `acceptance_criteria` and `reported_result`. Inc
 
 **Receipts.** Use one row per receipt and lot. Put each reading in its own column, as in `examples/trace.csv`. Include `record_id`, `purchase_order`, `receipt_id`, `label_lot`, `coa_lot` and `packing_list_lot`. Optional evidence includes `coa_id`, `independent_report_id` and `independent_lot`. Keep `packs`, `vials_per_pack` and `received_vials` as whole counts.
 
+## Linked receipt workbook
+
+Use **Excel template** in Batch traceability. Fill both sheets with original readings. Leave missing values blank. Preserve the first row of column names.
+
+| Sheet | Required column names | Optional details |
+| --- | --- | --- |
+| Receipts | `issuer`, `coa_id`, `label_lot`, `coa_lot`, `packing_list_lot` | Record ID, PO, receipt ID, product, counts and independent report references |
+| COAs | `issuer`, `report_number`, `lot_id` | Product name, revision and report type |
+
+The receipt's `coa_id` is the report's `report_number`. The receipt's `coa_lot` is what was transcribed when receiving the shipment. The other sheet's `lot_id` is the reading from the report. The tool preserves both even when they differ. Use text cells for IDs to retain leading zeros. A named manufacturer or report source may supply the issuer when it identifies the issuing organization.
+
+The tab order does not matter. The reader ignores capitalization in sheet names, rejects empty data tables and rejects extra nonempty sheets. The 10,000-record limit applies across the workbook. For single-table inputs, `load_trace_records` returns the records and `None`. Give separate tables to `trace(receipts, reports)` or use the CLI's `--coa` option.
+
 ## Data contracts and output
 
 The `schemas/` directory contains JSON Schema Draft 2020-12 definitions. Apply each schema to a **single object**, with date format checking enabled.
@@ -82,6 +95,8 @@ The `schemas/` directory contains JSON Schema Draft 2020-12 definitions. Apply e
 The importer accepts incomplete records so the [review rules](rules.md) can identify missing information. Schema validation is an optional, separate step. A schema match alone does not establish consistency.
 
 Normalized field values are strings. The importer adds `_source` and `_row` internally. Finding locations refer to the source line for delimited text, the worksheet row for XLSX and the one-based record position for JSON. Export removes underscore-prefixed metadata. Findings retain their explicit `source` and `row`.
+
+Batch findings retain receipt identifiers and lot readings. Linked rows include `report_source`, `report_row` and `report_lot`. Workbook references include the tab name, for example `trace-demo.xlsx#COAs`. Review identifiers before sharing an export. Excel exports include filter controls and keep the header visible while scrolling.
 
 CSV exports prefix potentially executable spreadsheet text with an apostrophe. Use JSON for exact normalized strings, or XLSX for literal text cells. For large exports, use JSON or CSV. XLSX output is limited to 10,000 records, 256 columns, 250,000 data cells and 8 MiB of text. Original workbook layouts, styles and formulas are outside the exchange format.
 

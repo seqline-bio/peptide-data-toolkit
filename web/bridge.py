@@ -1,7 +1,7 @@
 """Executed in a dedicated Pyodide worker. Inputs and results stay in memory."""
 import json
 from pathlib import Path
-from peptide_data_toolkit import check, trace, compare, load_records, export_records
+from peptide_data_toolkit import check, trace, compare, load_records, load_trace_records, export_records
 
 results = []
 
@@ -16,16 +16,23 @@ def dispatch(payload):
     for index, name in enumerate(opts["inputs"]):
         file = Path(f"/tmp/input{index}")
         try:
-            doc = load_records(file.read_bytes(), name)
-            docs.append(doc)
+            if mode == "trace" and len(opts["inputs"]) == 1:
+                receipts, reports = load_trace_records(file.read_bytes(), name)
+                docs.append(receipts)
+                if reports is not None:
+                    docs.append(reports)
+            else:
+                docs.append(load_records(file.read_bytes(), name))
         finally:
             file.unlink(missing_ok=True)
     if mode == "compare":
         results = compare(*docs)
     elif mode == "convert":
         results = docs[0]
+    elif mode == "trace":
+        results = trace(*docs)
     else:
-        results = {"check": check, "trace": trace}[mode](docs[0])
+        results = check(docs[0])
     if len(results) > 50000:
         results = []
         raise ValueError("Over 50,000 findings. Split the input into smaller files.")
@@ -40,7 +47,7 @@ def dispatch(payload):
         table = []
         for r in results:
             record = sources.get((r["source"], r["row"]), {})
-            reference = next((record[k] for k in ("lot_id", "label_lot", "report_number", "record_id")
+            reference = next((record[k] for k in ("label_lot", "lot_id", "report_number", "record_id")
                               if record.get(k)), "")
             table.append({**r, "reference": str(reference)[:180], "message": r["message"][:1200]})
     return json.dumps({"rows":table, "columns":columns, "counts":[len(doc) for doc in docs]}, ensure_ascii=False)
@@ -55,7 +62,12 @@ def details(index):
     def clean(r):
         return {k: v for k, v in r.items() if not k.startswith("_")}
     prior = sources.get((entry.get("previous_source"), entry.get("previous_row")))
-    return json.dumps({"record":clean(row), "before":clean(prior) if prior else None}, ensure_ascii=False)
+    report = sources.get((entry.get("report_source"), entry.get("report_row")))
+    return json.dumps({"record":clean(row), "before":clean(prior) if prior else None,
+                       "source":row["_source"], "line":row["_row"],
+                       "finding":entry.get("message", "")[:1200] if "code" in entry else "",
+                       "reportSource":entry.get("report_source"), "reportLine":entry.get("report_row"),
+                       "report":clean(report) if report else None}, ensure_ascii=False)
 
 
 def export(fmt):

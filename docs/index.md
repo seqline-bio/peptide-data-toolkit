@@ -4,7 +4,9 @@ Review structured certificates of analysis (COAs), reconcile lots on receipt, co
 
 ## Try a receipt check
 
-In the web app, choose batch traceability and select **Try sample data**. The first receipt shows `DEMO-LOT-07` on the label and COA but `DEMO-LOT-70` on the packing list. The second line has a blank packing-list lot. Treat these findings differently. Ask for clarification of the first discrepancy and locate the missing document for the second.
+Open **Batch traceability** to load the fictional Excel example. Four receipt lines link to four reports. The first line has a packing list discrepancy. The second is missing that reading. The third agrees across all sources. Search for `PO-1044` and select the fourth line. The label, receipt COA and packing list agree, but the linked COA shows a different lot. Open the receipt and report sections for their original file names, rows and fields.
+
+Select **Excel template** for a blank workbook. Keep the **Receipts** and **COAs** tab names and use the [specified columns](data.md). Select **One file** for this workbook or a single receipt table. If you already have two separate tables, select **Two files** and choose the receipt file first and the COA file second. The app clears sample inputs as soon as you select your own file.
 
 The four tools each provide sample data. To use your own records, select a local file, or both files for a comparison. The browser runs the selected tool automatically once the inputs are available. Search the results and filter findings by status. **Export** saves all result rows as CSV, Excel or JSON, including rows hidden by filters.
 
@@ -30,6 +32,7 @@ Try the examples from the source directory. Default output is JSON on standard o
 ```sh
 peptide-data check examples/coa.csv
 peptide-data trace examples/trace.csv
+peptide-data trace examples/trace-demo.xlsx -o findings.xlsx
 peptide-data compare examples/coa.csv examples/revised.csv
 peptide-data convert examples/vendor.csv -o normalized.xlsx
 ```
@@ -43,13 +46,15 @@ peptide-data convert examples/vendor.csv -o normalized.xlsx
 
 Choose a **new** filename ending in `.csv`, `.json` or `.xlsx` for `-o`. The CLI refuses to overwrite existing files. See [Input data](data.md) to map custom headers.
 
+For separate tables use `peptide-data trace receipts.csv --coa reports.xlsx -o findings.json`. The same optional mapping applies to both files. Use a single table in each file when specifying `--coa`.
+
 A successful command exits with status `0` even if findings need attention. Add `--fail-on-conflict` to `check`, `trace` or `compare` to return `1` when there is a conflict. Warnings and insufficient evidence still require human review. Input or output errors return `2`.
 
 ## Python API
 
 ```python
 from pathlib import Path
-from peptide_data_toolkit import check, compare, export_records, load_records, trace
+from peptide_data_toolkit import check, compare, export_records, load_records, load_trace_records, trace
 
 
 def read_example(name):
@@ -60,9 +65,12 @@ def read_example(name):
 original = read_example("coa.csv")
 checks = check(original)
 receipts = trace(read_example("trace.csv"))
+book = Path("examples/trace-demo.xlsx")
+receipt_rows, report_rows = load_trace_records(book.read_bytes(), book.name)
+linked = trace(receipt_rows, reports=report_rows)
 changes = compare(original, read_example("revised.csv"))
 
-for item in checks + receipts + changes:
+for item in checks + receipts + linked + changes:
     if item["severity"] != "ok":
         print(item["source"], item["row"], item["code"], item["message"])
 

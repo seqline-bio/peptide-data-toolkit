@@ -52,12 +52,15 @@ class _Row:
             self.flag("unknown", "INSUFFICIENT_EVIDENCE", "",
                       "Identifiers alone cannot establish consistency. Add dates, quantities or reported results.")
 
-    def flag(self, severity, code, key, message):
+    @property
+    def line(self):
         number = self["_row"]
+        return int(number) if re.fullmatch(r"[1-9][0-9]{0,8}", number) else self.index
+
+    def flag(self, severity, code, key, message):
         self.findings.append({
             "severity": severity, "code": code, "field": key, "message": message,
-            "source": self["_source"] or self.side,
-            "row": int(number) if re.fullmatch(r"[1-9][0-9]{0,8}", number) else self.index,
+            "source": self["_source"] or self.side, "row": self.line,
         })
 
     def require(self, *keys):
@@ -255,13 +258,69 @@ def check(rows):
     return [f for row in entries for f in row.result("No conflict found in the supplied fields.")]
 
 
-def trace(rows):
-    """Cross-check identifiers on receipt lines. Never infer missing lots."""
+_RECEIPT_LOTS = ("label_lot", "coa_lot", "packing_list_lot", "independent_lot", "lot_id")
+_TRACE_FIELDS = (
+    "record_id", "receipt_id", "purchase_order", "issuer", "manufacturer", "product_name",
+    "coa_id", "independent_report_id", *_RECEIPT_LOTS,
+)
+
+
+def _report_index(reports):
+    """Keep one provenance pointer per report. None marks an ambiguous identity."""
+    index = {}
+    for i, data in enumerate(reports, 1):
+        report = _Row(data, i, "COA")
+        key = report.issuer, report["report_number"]
+        if not all(key):
+            continue
+        # Multiple test rows may describe one document, but never choose between
+        # competing revisions, products, document types or lots by file order.
+        identity = (report["revision"], report["product_name"].casefold(),
+                    report["source_type"].casefold(), report["lot_id"])
+        prior = index.setdefault(key, (identity, report))
+        if prior is not None and identity != prior[0]:
+            index[key] = None
+    return index
+
+
+def _link_report(row, index):
+    key = row.issuer, row["coa_id"]
+    if not all(key):
+        row.flag("unknown", "MISSING_IDENTITY", "issuer" if not key[0] else "coa_id",
+                 "A named issuer and a COA ID are required to link a receipt to a report.")
+        return {}
+    if key not in index:
+        row.flag("unknown", "NO_MATCH", "coa_id",
+                 "No report matches this issuer and COA ID.")
+        return {}
+    if index[key] is None:
+        row.flag("unknown", "AMBIGUOUS_MATCH", "coa_id",
+                 "The issuer and COA ID refer to different lots, products, revisions or report types.")
+        return {}
+    report = index[key][1]
+    if (row["product_name"] and report["product_name"]
+            and not _same("product_name", row["product_name"], report["product_name"])):
+        row.flag("conflict", "REPORT_PRODUCT_MISMATCH", "product_name",
+                 f"Receipt product ‘{row['product_name']}’ differs from report product ‘{report['product_name']}’.")
+    # Each other lot has already been checked against this reading.
+    first = next((k for k in _RECEIPT_LOTS if row[k]), None)
+    if not report["lot_id"]:
+        row.flag("unknown", "MISSING_FIELD", "report_lot", "Missing lot ID on the linked report.")
+    elif first and report["lot_id"] != row[first]:
+        row.flag("conflict", "REPORT_LOT_MISMATCH", "report_lot",
+                 f"Report lot ‘{report['lot_id']}’ differs from {first.replace('_',' ')} ‘{row[first]}’.")
+    return {"report_source": report["_source"] or report.side, "report_row": report.line,
+            "report_lot": report["lot_id"]}
+
+
+def trace(rows, reports=None):
+    """Check receipts and optionally link a COA table by named issuer and report ID."""
     entries = [_Row(r, i) for i, r in enumerate(rows, 1)]
+    index = _report_index(reports) if reports is not None else None
     lots = defaultdict(set)
     groups = {}
     for row in entries:
-        supplier = row["supplier"].casefold() or row.issuer
+        supplier = row.issuer if index is not None else row["supplier"].casefold() or row.issuer
         if supplier and row["coa_id"] and row["coa_lot"]:
             scope = (supplier, row["coa_id"])
             lots[scope].add(row["coa_lot"])
@@ -270,7 +329,7 @@ def trace(rows):
         if row["independent_report_id"]:
             row.require("independent_lot")
         first = None
-        for key in ("label_lot", "coa_lot", "packing_list_lot", "independent_lot", "lot_id"):
+        for key in _RECEIPT_LOTS:
             if not row[key]:
                 continue
             if first is None:
@@ -291,11 +350,20 @@ def trace(rows):
                 elif packs * per != received:
                     row.flag("conflict", "COUNT_MISMATCH", "received_vials",
                              f"Received {received} vials. {packs} × {per} gives {packs * per}.")
+    findings = []
     for row in entries:
         if row.index in groups and len(lots[groups[row.index]]) > 1:
             row.flag("review", "COA_REUSED", "coa_id",
                      f"COA {row['coa_id']} references several lots for this supplier, including ‘{row['coa_lot']}’.")
-    return [f for row in entries for f in row.result("Supplied receipt fields agree.")]
+        context = {k: row[k] for k in _TRACE_FIELDS if k in row.data}
+        summary = "Supplied receipt fields agree."
+        if index is not None:
+            context.update(_link_report(row, index))
+            summary = "Receipt fields and linked report lot agree."
+        for finding in row.result(summary):
+            finding.update(context)
+            findings.append(finding)
+    return findings
 
 
 def _keys(row):
@@ -391,8 +459,7 @@ def compare(left, right):
             if b.index in previous:
                 original = previous[b.index]
                 finding["previous_source"] = original["_source"] or original.side
-                finding["previous_row"] = int(original["_row"]) if re.fullmatch(
-                    r"[1-9][0-9]{0,8}", original["_row"]) else original.index
+                finding["previous_row"] = original.line
             findings.append(finding)
     for a in old:
         if a.index not in matched:
