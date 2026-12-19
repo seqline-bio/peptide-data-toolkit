@@ -4,13 +4,14 @@ import json
 from pathlib import Path
 import sys
 
-from . import __version__, check, compare, export_records, load_records, trace
+from . import __version__, check, compare, export_records, load_records, load_trace_records, trace
+from .formats import MAX_BYTES
 
 
-def read(path, mapping):
+def read(path, mapping, loader=load_records):
     with path.open("rb") as stream:
-        raw = stream.read(5 * 1024 * 1024 + 1)
-    return load_records(raw, path.name, mapping)
+        raw = stream.read(MAX_BYTES + 1)
+    return loader(raw, path.name, mapping)
 
 
 def main(argv=None):
@@ -19,7 +20,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="task", required=True)
     for task, help_text in (
         ("check", "Check report records for discrepancies"),
-        ("trace", "Reconcile lots and package counts in receipt records"),
+        ("trace", "Check receipts against lot readings, counts and optional COA records"),
         ("compare", "Compare two sets of report records"),
         ("convert", "Normalize headers and convert files"),
     ):
@@ -27,6 +28,10 @@ def main(argv=None):
         command.add_argument("file", type=Path)
         if task == "compare":
             command.add_argument("other", type=Path)
+        if task == "trace":
+            command.add_argument("--coa", type=Path, metavar="FILE",
+                                 help="Separate report table for a single receipt table. "
+                                      "Omit for a workbook with Receipts and COAs sheets.")
         command.add_argument("--mapping", type=Path, help="JSON object mapping original to canonical headers")
         command.add_argument("-o", "--output", type=Path, help="New .json, .csv or .xlsx file (default: JSON to stdout)")
         if task != "convert":
@@ -38,18 +43,20 @@ def main(argv=None):
             mapping = json.loads(args.mapping.read_text(encoding="utf-8-sig"))
             if not isinstance(mapping, dict) or not all(isinstance(v, str) and v.strip() for v in mapping.values()):
                 raise ValueError("Use a JSON object mapping original column names to nonempty strings.")
-        rows = read(args.file, mapping)
-        if args.task == "compare":
-            later = read(args.other, mapping)
-            if args.file.name == args.other.name:
+        if args.task == "trace" and args.coa is None:
+            receipts, reports = read(args.file, mapping, load_trace_records)
+            results = trace(receipts, reports)
+        elif args.task in ("compare", "trace"):
+            other = args.other if args.task == "compare" else args.coa
+            rows, later = read(args.file, mapping), read(other, mapping)
+            if args.file.name == other.name:
                 for prefix, group in (("A", rows), ("B", later)):
                     for row in group:
                         row["_source"] = prefix + " - " + row["_source"]
-            results = compare(rows, later)
-        elif args.task == "convert":
-            results = rows
+            results = compare(rows, later) if args.task == "compare" else trace(rows, later)
         else:
-            results = {"check": check, "trace": trace}[args.task](rows)
+            rows = read(args.file, mapping)
+            results = check(rows) if args.task == "check" else rows
         if args.output:
             fmt = args.output.suffix[1:].lower()
             if fmt not in {"csv", "json", "xlsx"}:

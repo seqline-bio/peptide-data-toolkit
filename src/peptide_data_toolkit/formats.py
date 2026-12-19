@@ -196,24 +196,65 @@ def _cell_text(cell, field=""):
     return _text(value)
 
 
-def _xlsx_rows(data):
+def _sheet_rows(sheet):
+    sheet.reset_dimensions()
+    for line, cells in enumerate(sheet.iter_rows(), 1):
+        if any(c.value is not None for c in cells):
+            yield line, cells
+
+
+def _single_sheet_rows(sheets):
+    used = False
+    for sheet in sheets:
+        rows = _sheet_rows(sheet)
+        first = next(rows, None)
+        if first is None:
+            continue
+        if used:
+            raise ValueError("Use a workbook with one nonempty worksheet.")
+        used = True
+        yield first
+        yield from rows
+
+
+def _trace_sheet(sheet, filename, mapping, required, limit):
+    source = f"{filename}#{sheet.title}"
+    try:
+        rows = _collect(_table_rows(_sheet_rows(sheet), mapping, True), source, limit)
+    except ValueError as exc:
+        raise ValueError(f"{sheet.title}: {exc}") from exc
+    missing = [field for field in required if field not in rows[0]]
+    if not {"issuer", "manufacturer", "report_source"}.intersection(rows[0]):
+        missing.append("issuer")
+    if missing:
+        raise ValueError(f"{sheet.title}: missing columns {', '.join(missing)}.")
+    return rows
+
+
+def _read_xlsx(data, filename, mapping, trace):
     lib = _openpyxl()
     try:
         stream = io.BytesIO(data)
         _preflight(stream)
         book = lib.load_workbook(stream, read_only=True, data_only=False, keep_links=False)
         try:
-            used = False
-            for sheet in book.worksheets:
-                sheet.reset_dimensions()
-                active = False
-                for line, cells in enumerate(sheet.iter_rows(), 1):
-                    if not any(c.value is not None for c in cells):
-                        continue
-                    if not active and used:
-                        raise ValueError("Use a workbook with one nonempty worksheet.")
-                    active = used = True
-                    yield line, cells
+            sheets = {s.title.casefold(): s for s in book.worksheets}
+            if len(sheets) != len(book.worksheets):
+                raise ValueError("Worksheet names must be unique.")
+            # Decide from the names before checking for empty sheets. A blank
+            # COAs tab must never disable the requested cross-check silently.
+            if trace and "receipts" in sheets and "coas" in sheets:
+                for name, sheet in sheets.items():
+                    if name not in ("receipts", "coas") and next(_sheet_rows(sheet), None):
+                        raise ValueError(f"Unexpected nonempty worksheet '{sheet.title}'. "
+                                         "Use only Receipts and COAs.")
+                receipts = _trace_sheet(sheets["receipts"], filename, mapping,
+                                        ("coa_id", "label_lot", "coa_lot", "packing_list_lot"), MAX_ROWS)
+                reports = _trace_sheet(sheets["coas"], filename, mapping, ("report_number", "lot_id"),
+                                       MAX_ROWS - len(receipts))
+                return receipts, reports
+            records = _table_rows(_single_sheet_rows(book.worksheets), mapping, True)
+            return _collect(records, filename), None
         finally:
             book.close()
     except ValueError:
@@ -245,14 +286,25 @@ def _table_rows(rows, mapping, xlsx):
 
 def load_records(data: bytes, filename: str, mapping: dict[str, str] | None = None) -> list[dict]:
     """Load CSV, TSV, JSON, or one XLSX sheet. Override aliases by exact source header."""
+    return _load(data, filename, mapping, trace=False)[0]
+
+
+def load_trace_records(
+    data: bytes, filename: str, mapping: dict[str, str] | None = None
+) -> tuple[list[dict], list[dict] | None]:
+    """Return receipt rows and optional COAs from a named two-sheet workbook."""
+    return _load(data, filename, mapping, trace=True)
+
+
+def _load(data, filename, mapping, *, trace):
     if len(data) > MAX_BYTES:
         raise ValueError("Input exceeds 5 MiB.")
     filename = str(filename).replace("\\", "/").split("/")[-1]
     fmt = filename.rsplit(".", 1)[-1].lower()
     mapping = mapping or {}
     if fmt == "xlsx":
-        records = _table_rows(_xlsx_rows(data), mapping, True)
-    elif fmt in ("csv", "tsv", "json"):
+        return _read_xlsx(data, filename, mapping, trace)
+    if fmt in ("csv", "tsv", "json"):
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
@@ -263,13 +315,16 @@ def load_records(data: bytes, filename: str, mapping: dict[str, str] | None = No
                    else _table_rows(_csv_rows(text, fmt), mapping, False))
     else:
         raise ValueError("Choose a CSV, TSV, JSON, or XLSX file.")
+    return _collect(records, filename), None
 
+
+def _collect(records, filename, limit=MAX_ROWS):
     result = []
     fields = set()
     try:
         for pos, row in records:
             fields.update(row)
-            if len(fields) > MAX_COLUMNS or len(result) >= MAX_ROWS:
+            if len(fields) > MAX_COLUMNS or len(result) >= limit:
                 raise ValueError("Input exceeds 10,000 records or 256 columns.")
             row.update(_source=filename, _row=pos)
             result.append(row)
@@ -294,6 +349,10 @@ def _write_xlsx(rows):
     lib = _openpyxl()
     book = lib.Workbook()
     sheet = book.active
+    header_fill = lib.styles.PatternFill("solid", fgColor="122441")
+    header_font = lib.styles.Font(bold=True, color="FFFFFF")
+    wrapped = lib.styles.Alignment(wrap_text=True, vertical="top")
+    widths = {}
     text_bytes = 0
     for i, row in enumerate(rows, 1):
         for j, value in enumerate(row, 1):
@@ -309,6 +368,18 @@ def _write_xlsx(rows):
                 raise ValueError("Unsupported XML control character. Use JSON instead.")
             cell = sheet.cell(i, j, text)
             cell.data_type = "s"  # Literal strings, even for values beginning with '='.
+            widths[j] = max(widths.get(j, 14), min(60, len(text) + (6 if i == 1 else 3)))
+            if i == 1:
+                cell.fill = header_fill
+                cell.font = header_font
+            if len(text) > 57 or "\n" in text:
+                cell.alignment = wrapped
+    if widths:
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        sheet.row_dimensions[1].height = 24
+        for index, width in widths.items():
+            sheet.column_dimensions[lib.utils.get_column_letter(index)].width = width
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
