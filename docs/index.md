@@ -16,7 +16,7 @@ Use [Peptide Data Toolkit](https://tools.seqline.bio/) to check a peptide certif
 
 ### Can I check a PDF certificate directly?
 
-The checker reads structured tables. Copy the relevant fields from the PDF or scan into a table and verify the transcription against the original before importing.
+The checker reads structured tables. Copy the relevant fields from the PDF or scan into a table and verify the transcription against the original before importing. Check [who issued the report and who supplied the sample](https://seqline.bio/quality#report-sources) before treating a result as independent evidence.
 
 ## Trace a lot mismatch in a fictional workbook
 

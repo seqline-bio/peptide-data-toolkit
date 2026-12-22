@@ -22,7 +22,7 @@ Each input is limited to 5 MiB, 10,000 records and 256 columns. XLSX archives al
 
 ## Map headers
 
-The reader recognizes common aliases. For example, the fictional `examples/vendor.csv` has these fields.
+The reader recognizes common aliases. The [conversion example](https://tools.seqline.bio/data-converter/#example) shows how the fictional `examples/vendor.csv` preserves the leading zeros in `000072`. The table below lists all eight fields.
 
 | Source | Normalized | Meaning |
 | --- | --- | --- |
