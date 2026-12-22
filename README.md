@@ -6,6 +6,8 @@ Peptide Data Toolkit is open-source software maintained by [SeqLine Bio](https:/
 
 Use structured Excel (.xlsx), CSV, TSV or JSON tables. Transcribe PDFs and scans first. The toolkit checks the records you provide. It cannot authenticate a report or establish a sample's identity, purity or fitness for use.
 
+Each browser tool has a short fictional example you can read without JavaScript. Compare a [date conflict](https://tools.seqline.bio/#example), a [lot mismatch](https://tools.seqline.bio/batch-traceability/#example), an [unchanged result above its limit](https://tools.seqline.bio/coa-comparison/#example) or a [batch ID with leading zeros](https://tools.seqline.bio/data-converter/#example).
+
 ## Try a fictional batch trace
 
 1. Open [Batch traceability](https://tools.seqline.bio/batch-traceability/), search for `PO-1044` and open the matching record.

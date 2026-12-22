@@ -145,6 +145,21 @@ test('four tools fit phones, tablets and desktops with working docs',async({page
 test('static pages expose distinct titles, canonicals, accessible links and metadata without JS',async({browser,request})=>{
   const urls=['/','/batch-traceability/','/coa-comparison/','/data-converter/','/docs/','/docs/data/','/docs/rules/']
   const base='https://tools.seqline.bio'
+  const mainLinks:Record<string,string>={
+    '/':'/peptide-coa-hplc-ms-explained#coa-field-guide',
+    '/batch-traceability/':'/current-batch-coa-before-payment#lot-mismatch',
+    '/coa-comparison/':'/resources#tool-documents',
+    '/data-converter/':'/resources#tool-traceability',
+    '/docs/':'/quality#report-sources',
+    '/docs/data/':'/resources#tool-receiving',
+    '/docs/rules/':'/resources#tool-discrepancy',
+  }
+  const sampleValues:Record<string,string[]>={
+    '/':['NMT 3%', 'Test predates manufacture', '3.5%'],
+    '/batch-traceability/':['DEMO-LOT-07','DEMO-LOT-70','DEMO-LOT-10','DEMO-LOT-11'],
+    '/coa-comparison/':['2025-02-12','2025-02-17','3.5%'],
+    '/data-converter/':['batch_id','lot_id','000072','purity_percent'],
+  }
   const map=await (await request.get('/sitemap.xml')).text()
   expect([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1])).toEqual(urls.map(url=>base+url))
   expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: '+base+'/sitemap.xml')
@@ -159,6 +174,8 @@ test('static pages expose distinct titles, canonicals, accessible links and meta
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href',base+path)
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content',base+path)
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content',base+'/share.png')
+    await expect(page.locator('main a[href="https://seqline.bio'+mainLinks[path]+'"]')).toBeVisible()
+    await expect(page.locator('meta[name="robots"][content*="noindex" i]')).toHaveCount(0)
     const links=await page.locator('a[href]').evaluateAll(nodes=>nodes.map(a=>(a as HTMLAnchorElement).href))
     expect(links.filter(href=>/\/#(check|trace|compare|convert)$/.test(href))).toEqual([])
     const description=await page.locator('meta[name="description"]').getAttribute('content')
@@ -184,7 +201,13 @@ test('static pages expose distinct titles, canonicals, accessible links and meta
       }else{
         await expect(page.locator('.inputbox')).toBeHidden()
       }
-      await expect(page.locator('.tableWrap[data-nosnippet]')).toHaveCount(1)
+      await expect(page.locator('#results[data-nosnippet] .tableWrap[data-nosnippet]')).toHaveCount(1)
+      await expect(page.locator('[data-nosnippet] #example')).toHaveCount(0)
+      const example=page.locator('#example table')
+      await expect(example.locator('caption')).toHaveText(/^Fictional /)
+      await expect(example.locator('th[scope="col"]')).toHaveCount(3)
+      await expect(example.locator('tbody tr')).toHaveCount(3)
+      for(const value of sampleValues[path])await expect(example).toContainText(value)
     }
     await page.setViewportSize({width:320,height:780})
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)

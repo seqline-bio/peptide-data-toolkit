@@ -76,6 +76,6 @@ Provide the earlier file first and the proposed revision second. The tool matche
 - `REVISION_CHANGED` and `FIELD_CHANGED` flag differences for review. Changes may reflect formatting alone. For a nested test table, compare both original tables.
 - For purity fields, inconsistent or missing methods produce `METHOD_UNKNOWN`. Matching method labels alone cannot establish that samples, assays or reporting bases are equivalent.
 
-Run the COA checker on each file as well. Two records can agree with each other while carrying the same internal discrepancy.
+Run the [COA checker](https://tools.seqline.bio/#example) on each file as well. In the [fictional revision comparison](https://tools.seqline.bio/coa-comparison/#example), Cedar has the same result in both files, but each exceeds its written limit. Keep copies of both reports and record the disputed field in a [quality discrepancy report](https://seqline.bio/resources#tool-discrepancy).
 
 [User guide](index.md) · [File formats and field mapping](data.md)

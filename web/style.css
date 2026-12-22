@@ -200,7 +200,14 @@ dl.diff dt:nth-child(-n+3){font-weight:670}
 .formats a:hover,.explain a:hover,footer a:hover{text-decoration:underline}
 #reviewNote{font-size:13px;line-height:1.55;padding:0 25px 16px;color:#425673}
 .explain{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:28px 0 34px;border-top:1px solid var(--line)}
-.explain h2{font-size:17px;letter-spacing:-.35px}
+.explain>div{min-width:0}
+.explain h2,#example caption{font-size:17px;letter-spacing:-.35px}
+#example caption{text-align:left;font-weight:650;margin-bottom:10px}
+#example table{background:var(--white);border:1px solid var(--line);border-top:0;border-radius:8px;overflow:hidden}
+#example th,#example td{padding:7px 9px;width:auto;font-size:12.5px;position:static;vertical-align:top}
+#example tbody th{background:transparent;color:var(--ink)}
+#example tbody tr{cursor:auto}
+@media(max-width:410px){#example th,#example td{padding:6px;font-size:12px}}
 .explain p{margin:7px 0 10px;line-height:1.65;color:#506481;overflow-wrap:anywhere}
 .explain a{font-size:13px}
 footer nav{display:flex;gap:20px;flex-wrap:wrap}
