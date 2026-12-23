@@ -19,6 +19,7 @@ MAX_WORKBOOK = 32 * 1024 * 1024
 MAX_XLSX_CELLS = 250_000
 MAX_XLSX_TEXT = 8 * 1024 * 1024
 _PERCENT_FIELDS = {"hplc_peak_area_pct", "purity_percent", "content_pct"}
+_PLAIN_NUMBER = re.compile(r"(?:#+,)*(?:#+0?|0)(?:\.[#0]+)?(?:[Ee][+-]?0+)?")
 
 # Map only known equivalents. A purity value with an unspecified method must
 # never become an HPLC peak area, nor is a report identifier a batch number.
@@ -73,20 +74,53 @@ def _key(name: str) -> str:
 _ALIASES = {_key(name): field for field, names in _NAMES.items() for name in (field, *names)}
 
 
-def _columns(headers, mapping):
-    fields = []
-    for raw in headers:
-        name = str(raw).strip()
-        dest = mapping.get(name, _ALIASES.get(_key(name), name))
-        if not name or not isinstance(dest, str) or not dest.strip() or dest.strip().startswith("_"):
-            raise ValueError("Column names must be nonempty and cannot start with '_'.")
-        field = dest.strip()
-        if field in fields:
-            raise ValueError(f"Multiple columns map to '{field}'. Rename them or provide a mapping.")
-        fields.append(field)
-        if len(fields) > MAX_COLUMNS:
-            raise ValueError(f"At most {MAX_COLUMNS} columns are supported.")
-    return fields
+class _Headers:
+    """Resolve each table's headers and optionally collect a conversion preview."""
+
+    def __init__(self, mapping=None, *, preserve=False, preview=False):
+        if preserve and mapping:
+            raise ValueError("Choose either preserve_headers or a custom mapping.")
+        if mapping is not None and (not isinstance(mapping, dict) or not all(
+            isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip()
+            and not v.strip().startswith("_") for k, v in mapping.items()
+        )):
+            raise ValueError("Map source headers to nonempty names without a leading underscore.")
+        self.overrides = mapping or {}
+        self.preserve = preserve
+        self.fields = {} if preview else None
+
+    def resolve(self, headers):
+        outputs = {}
+        for original in headers:
+            name = original.strip()
+            if self.preserve:
+                output, status = original, "unchanged"
+            elif original in self.overrides or name in self.overrides:
+                key = original if original in self.overrides else name
+                # An identity override keeps an untouched original header when
+                # the user renames a different column in the editor.
+                target = self.overrides[key]
+                output = original if target == original else target.strip()
+                status = "custom"
+            else:
+                field = _ALIASES.get(_key(name))
+                output = field or name
+                status = "unrecognized"
+                if field:
+                    status = "unchanged" if output == original else "mapped"
+            if not name or output.strip().startswith("_"):
+                raise ValueError("Column names must be nonempty and cannot start with '_'.")
+            if output in outputs:
+                raise ValueError(f"Multiple columns map to '{output}' ({outputs[output]!r} and {original!r}). "
+                                 "Rename them or provide a mapping.")
+            outputs[output] = original
+            # JSON rows may have different aliases for the same field. Check
+            # collisions per record but show every distinct original name.
+            if self.fields is not None and original not in self.fields:
+                self.fields[original] = {"original": original, "output": output, "status": status}
+            if len(outputs) > MAX_COLUMNS or (self.fields is not None and len(self.fields) > MAX_COLUMNS):
+                raise ValueError(f"At most {MAX_COLUMNS} columns are supported.")
+        return list(outputs)
 
 
 def _text(value):
@@ -123,7 +157,7 @@ def _json_rows(text, mapping):
     for pos, row in enumerate(raw, 1):
         if not isinstance(row, dict) or not row:
             raise ValueError(f"JSON record {pos} must be a nonempty object.")
-        yield pos, dict(zip(_columns(row, mapping), map(_text, row.values())))
+        yield pos, dict(zip(mapping.resolve(row), map(_text, row.values())))
 
 
 def _csv_rows(text, fmt):
@@ -176,16 +210,15 @@ def _cell_text(cell, field=""):
     value = cell.value
     if cell.data_type in ("f", "e"):
         raise ValueError(f"Formula or error at {cell.coordinate}. Export values only.")
-    if isinstance(value, datetime):
-        return value.date().isoformat() if value.time() == time.min else value.isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    if type(value) in (int, float):
-        mask = cell.number_format or ""
-        if re.fullmatch(r"0{2,64}", mask) and int(value) == value:
-            return str(int(value)).zfill(len(mask))
+    # A custom mask can supply the only visible lot prefix, unit or limit.
+    # Some malformed numeric masks containing "m" are even read as dates.
+    numeric = type(value) in (int, float)
+    mask = cell.number_format or ""
+    if numeric or (cell.data_type == "d" and mask.lstrip().startswith(("0", "#"))):
+        if numeric and re.fullmatch(r"0{2,64}", mask) and int(value) == value:
+            return ("-" if value < 0 else "") + str(abs(int(value))).zfill(len(mask))
         if "%" in mask:
-            if not re.fullmatch(r"[#0]+(?:\.[#0]+)?%", mask):
+            if not numeric or not re.fullmatch(r"[#0]+(?:\.[#0]+)?%", mask):
                 raise ValueError(
                     f"Unsupported percentage format at {cell.coordinate}. "
                     "Use a simple percentage format such as 0.00% or export text."
@@ -193,7 +226,16 @@ def _cell_text(cell, field=""):
             # A generic result such as "99.2%" must keep its unit. Only a
             # column already defined in percentage points can omit the sign.
             points = format((Decimal(str(value)) * 100).normalize(), "f")
-            return points if field in _PERCENT_FIELDS else points + "%"
+            return points if _ALIASES.get(_key(field)) in _PERCENT_FIELDS else points + "%"
+        if not numeric or (mask.lower() not in ("", "general", "@") and not _PLAIN_NUMBER.fullmatch(mask)):
+            raise ValueError(
+                f"Unsupported number format at {cell.coordinate}. "
+                "Save the displayed value as text to preserve any prefix, padding, unit or limit."
+            )
+    if isinstance(value, datetime):
+        return value.date().isoformat() if value.time() == time.min else value.isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
     return _text(value)
 
 
@@ -270,9 +312,9 @@ def _receiving_rows(rows, mapping):
             if headers not in (_RECEIVING_HEADERS, _RECEIVING_HEADERS + ("issuer", "coa_id")):
                 raise ValueError("Receiving: keep the original B7:Q7 headers. For report linking, "
                                  "append issuer in R7 and coa_id in S7.")
-            fields = _columns(headers, {"Received": "received_date", "Item": "product_name",
-                                        "Spec.": "specification", "Expected vials": "expected_vials",
-                                        **mapping})
+            fields = _Headers({"Received": "received_date", "Item": "product_name",
+                               "Spec.": "specification", "Expected vials": "expected_vials",
+                               **mapping.overrides}).resolve(headers)
             continue
         if fields is None:
             raise ValueError("Receiving: missing Goods receiving log headers in row 7.")
@@ -344,10 +386,10 @@ def _table_rows(rows, mapping, xlsx, *, trace_csv=False):
             if not values:
                 continue
         if fields is None:
-            fields = _columns(values, mapping)
+            fields = mapping.resolve(values)
             # Only the published receipt CSV defines "item" as the product.
             # Respect explicit mappings and any existing product column.
-            if (trace_csv and "item" not in mapping and "product_name" not in fields
+            if (trace_csv and "item" not in mapping.overrides and "product_name" not in fields
                     and _TRACE_CSV_HEADERS.issubset(v.strip() for v in values)):
                 fields[fields.index("item")] = "product_name"
             continue
@@ -361,22 +403,42 @@ def _table_rows(rows, mapping, xlsx, *, trace_csv=False):
 
 def load_records(data: bytes, filename: str, mapping: dict[str, str] | None = None) -> list[dict]:
     """Load CSV, TSV, JSON, or one XLSX sheet. Override aliases by exact source header."""
-    return _load(data, filename, mapping, trace=False)[0]
+    return _load(data, filename, _Headers(mapping), trace=False)[0]
+
+
+def convert_records(
+    data: bytes, filename: str, mapping: dict[str, str] | None = None, *, preserve_headers: bool = False
+) -> tuple[list[dict], list[dict[str, str]]]:
+    """Return text records and a first-seen list of original, output and status fields.
+
+    Preserve original column names or apply custom overrides before the standard
+    aliases. Identical output names in the same record are always rejected.
+    """
+    headers = _Headers(mapping, preserve=preserve_headers, preview=True)
+    records, _ = _load(data, filename, headers, trace=False)
+    return records, list(headers.fields.values())
 
 
 def load_trace_records(
     data: bytes, filename: str, mapping: dict[str, str] | None = None
 ) -> tuple[list[dict], list[dict] | None]:
     """Return receipt rows and optional COAs from a named two-sheet workbook."""
-    return _load(data, filename, mapping, trace=True)
+    return _load(data, filename, _Headers(mapping), trace=True)
+
+
+def distinguish_sources(first, second):
+    """Make row references unambiguous after normalizing both source basenames."""
+    if first and second and first[0]["_source"] == second[0]["_source"]:
+        for prefix, group in (("A", first), ("B", second)):
+            for row in group:
+                row["_source"] = prefix + " - " + row["_source"]
 
 
 def _load(data, filename, mapping, *, trace):
     if len(data) > MAX_BYTES:
         raise ValueError("Input exceeds 5 MiB.")
-    filename = str(filename).replace("\\", "/").split("/")[-1]
+    filename = str(filename).replace("\\", "/").split("/")[-1].strip()
     fmt = filename.rsplit(".", 1)[-1].lower()
-    mapping = mapping or {}
     if fmt == "xlsx":
         return _read_xlsx(data, filename, mapping, trace)
     if fmt in ("csv", "tsv", "json"):
@@ -412,6 +474,8 @@ def _collect(records, filename, limit=MAX_ROWS):
 
 def _csv_safe(value):
     text = _text(value)
+    if "\x00" in text:
+        raise ValueError("CSV and TSV cannot preserve a null byte on import. Use JSON instead.")
     if text.startswith(("\t", "\n", "\r")):
         return "'" + text
     if re.match(r"^[\s\ufeff]*[=+\-@＝＋－＠]", text):
@@ -439,7 +503,7 @@ def _write_xlsx(rows):
                 raise ValueError("XLSX text exceeds 8 MiB. Use CSV or JSON instead.")
             if len(text) > 32767:
                 raise ValueError("A cell exceeds Excel's 32,767 character limit. Use JSON instead.")
-            if re.search(r"[\x00-\x08\x0b-\x0c\x0e-\x1f]", text):
+            if re.search(r"[\x00-\x08\x0b-\x0c\x0e-\x1f\ufffe\uffff]", text):
                 raise ValueError("Unsupported XML control character. Use JSON instead.")
             cell = sheet.cell(i, j, text)
             cell.data_type = "s"  # Literal strings, even for values beginning with '='.
@@ -481,12 +545,22 @@ def export_records(rows: Iterable[dict], fmt: str) -> bytes:
 
     def matrix():
         yield columns
-        for record in records:
+        for position, record in enumerate(records, 1):
+            # A JSON object can represent an entirely blank record. Table
+            # readers skip blank lines and Excel omits empty trailing rows.
+            if not any(_text(value).strip() for value in record.values()):
+                raise ValueError(
+                    f"Record {position} has only blank values and could disappear when reimported. "
+                    "Use JSON or add a record ID."
+                )
             yield [record.get(k, "") for k in columns]
 
     if fmt == "xlsx":
         return _write_xlsx(matrix())
     if fmt in ("csv", "tsv"):
+        if len(set(map(_csv_safe, columns))) != len(columns):
+            raise ValueError("Spreadsheet safety prefixes create duplicate headers. "
+                             "Rename them or use JSON or XLSX.")
         stream = io.StringIO(newline="")
         writer = csv.writer(stream, delimiter="\t" if fmt == "tsv" else ",")
         writer.writerows([_csv_safe(v) for v in row] for row in matrix())
