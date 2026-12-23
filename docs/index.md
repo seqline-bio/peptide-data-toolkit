@@ -1,6 +1,6 @@
 ---
 title: How to Check a Peptide COA in Excel or CSV
-description: Check peptide COA tables in your browser or with Python. Try a fictional Excel example, trace a lot mismatch to its source rows and export the findings.
+description: Check peptide COAs in your browser or with Python. Trace a lot mismatch in Excel, compare report revisions and convert tables between CSV, TSV, XLSX and JSON.
 ---
 
 # How to Check a Peptide COA in Excel or CSV
@@ -12,7 +12,7 @@ Use [Peptide Data Toolkit](https://tools.seqline.bio/) to check a peptide certif
 1. Prepare an Excel (.xlsx), CSV, TSV or JSON table with [one record per report or test](data.md#prepare-records-for-review). Keep the original document.
 2. Open the [peptide COA checker](https://tools.seqline.bio/). Select your table to replace the fictional sample and start the check.
 3. Open a finding to see the source row. Check the values against the original before acting on a flag.
-4. Use **Export** for CSV, Excel or JSON. Filters change the view. Exports include every result row, subject to the [output limits](data.md#data-contracts-and-output).
+4. Use **Export** for CSV, TSV, Excel or JSON. The checker exports all findings even when filters are active. See the [output limits](data.md#data-contracts-and-output).
 
 ### Can I check a PDF certificate directly?
 
@@ -27,8 +27,18 @@ Download the [Excel template](https://tools.seqline.bio/examples/trace-template.
 ## Choose the right tool
 
 - [Batch traceability](https://tools.seqline.bio/batch-traceability/) compares the readings on a label, packing list and report.
-- [COA comparison](https://tools.seqline.bio/coa-comparison/) shows what changed between two sets of records from the same issuer.
-- [Data conversion](https://tools.seqline.bio/data-converter/) standardizes headers and exports supplier tables in a new format.
+- [COA comparison](https://tools.seqline.bio/coa-comparison/) matches records across revisions and shows the values and source rows side by side.
+- [Data conversion](https://tools.seqline.bio/data-converter/) previews column names and exports a table in another format.
+
+### What changed in a revised COA?
+
+Open the [fictional comparison](https://tools.seqline.bio/coa-comparison/) and search for `DEMO-LOT-08`. Birch has two changes. Its revision moves from 1 to 2 and its test date moves from February 12 to February 17, 2025. Open a finding and check the source rows in [earlier.csv](https://tools.seqline.bio/examples/earlier.csv) and [later.csv](https://tools.seqline.bio/examples/later.csv). Use the change filter to isolate records found in only one file. You can export the filtered findings or the full comparison.
+
+Use the same issuer name across both tables. If a match is ambiguous, check the [matching rules](rules.md#report-comparison) before interpreting the revision. An unchanged value can still exceed the report's limit.
+
+### How do I convert a supplier table?
+
+Open the [data converter](https://tools.seqline.bio/data-converter/) and review the [column mappings](data.md#map-headers). In the fictional example, `batch_id` becomes `lot_id`, while `test_id` becomes `report_number`. Check that the first lot still reads `000072`. Edit the output names if needed, or keep the original headers. Export as XLSX for text cells or JSON for normalized strings.
 
 ## Where do my files go?
 
@@ -55,18 +65,21 @@ Try the fictional examples from the source directory. Default output is JSON on 
 peptide-data check examples/coa.csv
 peptide-data trace examples/trace.csv
 peptide-data trace examples/trace-demo.xlsx -o findings.xlsx
-peptide-data compare examples/coa.csv examples/revised.csv
+peptide-data compare examples/earlier.csv examples/later.csv
+peptide-data compare examples/earlier.csv examples/later.csv --changes-only -o differences.tsv
+peptide-data convert examples/vendor.csv --show-mapping
 peptide-data convert examples/vendor.csv -o normalized.xlsx
+peptide-data convert examples/vendor.csv --preserve-headers -o vendor.json
 ```
 
 | Command | What to look for |
 | --- | --- |
 | `check` | The fictional Birch record has a test date before manufacture. The fictional Cedar record exceeds its written limit. |
 | `trace` | The first fictional receipt has a lot mismatch despite the correct vial count. |
-| `compare` | Birch has a new revision and test date. Cedar is unchanged, so its existing discrepancy requires a separate `check`. |
-| `convert` | The normalized rows retain zero-padded batch identifiers. Generic purity remains separate from HPLC peak area. |
+| `compare` | The full comparison includes Cedar. `--changes-only` excludes unchanged records such as Cedar and retains unresolved findings. |
+| `convert` | `--show-mapping` lists columns only. The XLSX output uses `lot_id`. The JSON example keeps the original `batch_id` header. |
 
-Choose a **new** filename ending in `.csv`, `.json` or `.xlsx` for `-o`. The CLI refuses to overwrite existing files. See [Input data](data.md) to map custom headers.
+Choose a **new** filename ending in `.csv`, `.tsv`, `.json` or `.xlsx` for `-o`. The CLI refuses to overwrite existing files. See [Input data](data.md) to map custom headers.
 
 For separate tables use `peptide-data trace receipts.csv --coa reports.xlsx -o findings.json`. The same optional mapping applies to both files. Use a single table in each file when specifying `--coa`.
 
@@ -76,7 +89,9 @@ A successful command exits with status `0` even if findings need attention. Add 
 
 ```python
 from pathlib import Path
-from peptide_data_toolkit import check, compare, export_records, load_records, load_trace_records, trace
+from peptide_data_toolkit import (
+    check, compare, convert_records, export_records, load_records, load_trace_records, trace,
+)
 
 
 def read_example(name):
@@ -90,17 +105,20 @@ receipts = trace(read_example("trace.csv"))
 book = Path("examples/trace-demo.xlsx")
 receipt_rows, report_rows = load_trace_records(book.read_bytes(), book.name)
 linked = trace(receipt_rows, reports=report_rows)
-changes = compare(original, read_example("revised.csv"))
+changes = compare(read_example("earlier.csv"), read_example("later.csv"))
 
 for item in checks + receipts + linked + changes:
     if item["severity"] != "ok":
         print(item["source"], item["row"], item["code"], item["message"])
 
-normalized = read_example("vendor.csv")
+supplier = Path("examples/vendor.csv")
+normalized, fields = convert_records(supplier.read_bytes(), supplier.name)
+for field in fields:
+    print(field["original"], field["output"], field["status"])
 workbook_bytes = export_records(normalized, "xlsx")
 findings_json = export_records(checks, "json")
 ```
 
-Each review function accepts lists of records and returns a list of findings. One record may produce several findings. Conversion uses `load_records` followed by `export_records`. See [Review rules](rules.md) for the meaning of each status and the limits of the checks.
+Each review function accepts lists of records and returns a list of findings. One record may produce several findings. `convert_records` returns the converted records and a separate list of column mappings. Pass either list to `export_records` to obtain bytes. See [Review rules](rules.md) for the meaning of each status and the limits of the checks.
 
 **Scope.** The toolkit checks the supplied documentation. It cannot authenticate documents, confirm a sample's identity, verify independent testing, or authorize product use or acceptance.

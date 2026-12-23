@@ -1,6 +1,6 @@
 ---
 title: Peptide COA Review Rules and Lot Mismatch Examples
-description: Understand peptide COA check results, including lot mismatches, ambiguous reports and insufficient data. See how the toolkit reads limits, units and dates.
+description: Interpret peptide COA checks, lot mismatches and report revisions. Learn how the toolkit matches records, flags unresolved comparisons and checks dates and limits.
 ---
 
 # Peptide COA Review Rules
@@ -70,12 +70,45 @@ The toolkit matches the issuer and report number first. It checks the lot separa
 
 ## Report comparison
 
-Provide the earlier file first and the proposed revision second. The tool matches records by issuer, report number and test item, with issuer, product, lot and test item as a fallback. Record order is irrelevant. Missing identity, ambiguous matches and unmatched records require review.
+Choose the earlier file first and the proposed revision second. The file order determines which values appear under earlier and later. Revision labels and dates are evidence to inspect. The toolkit never uses them to decide which document supersedes the other.
+
+### How are rows paired?
+
+The tool looks for a unique match on issuer, report number and test item. If a report match is unavailable, it can use the same issuer, product, lot and test item. A report match takes priority over a lot match. Rows never pair by position. Check a lot-based match against both documents before relying on it, especially if the report number changed.
+
+| `change_type` | Interpretation |
+| --- | --- |
+| `changed` | A matched pair has a field difference. Inspect each flagged value. |
+| `unchanged` | The compared fields agree. Check compliance with the written criteria separately. |
+| `earlier_only` | An identified record in the earlier file has no counterpart in the later file. |
+| `later_only` | An identified record in the later file has no counterpart in the earlier file. |
+| `unresolved` | A missing identifier, ambiguous match or other gap prevents a reliable comparison. Read the finding for details. |
+
+The browser groups findings by source record. A record with both changed fields and unresolved checks appears once under **All** and counts toward both filters. Searches select whole records within the chosen category. **Export** includes all findings by default. Select **Filtered only** to save just that selection across all pages.
+
+A record present in only one file could reflect different export filters. Confirm a new issue or withdrawal with the issuer. The `--changes-only` command option omits `unchanged` findings and retains the other four categories.
+
+### Which differences need follow-up?
 
 - A change of product or lot under a matched report flags `IDENTITY_CHANGED`. A change in source type flags `SOURCE_CHANGED`. Resolve these before interpreting other fields.
-- `REVISION_CHANGED` and `FIELD_CHANGED` flag differences for review. Changes may reflect formatting alone. For a nested test table, compare both original tables.
+- `REVISION_CHANGED` and `FIELD_CHANGED` flag differences for review. Changes may reflect formatting alone. For example, `2.30%` and `2.3%` differ as recorded strings.
 - For purity fields, inconsistent or missing methods produce `METHOD_UNKNOWN`. Matching method labels alone cannot establish that samples, assays or reporting bases are equivalent.
 
-Run the [COA checker](https://tools.seqline.bio/#example) on each file as well. In the [fictional revision comparison](https://tools.seqline.bio/coa-comparison/#example), Cedar has the same result in both files, but each exceeds its written limit. Keep copies of both reports and record the disputed field in a [quality discrepancy report](https://seqline.bio/resources#tool-discrepancy).
+Within a [nested test table](data.md#prepare-records-for-review), use standard field names and a unique `test_item` for each test. Matching ignores test name capitalization and row order. Missing or repeated names need manual review. `TEST_ADDED` and `TEST_REMOVED` describe entries in the supplied tables. Check the source records to find out whether the underlying test was performed. For a purity test, supply the method on the test itself or on its parent report.
+
+### Reading a comparison export
+
+In the [fictional revision comparison](https://tools.seqline.bio/coa-comparison/#example), Birch has two findings. The revision changes from 1 to 2. For the `test_date` finding, `before_value` is `2025-02-12` and `after_value` is `2025-02-17`. Count distinct source rows when you need to know how many records changed.
+
+| Export fields | What to check |
+| --- | --- |
+| `side`, `source`, `row` | The source file and row for the finding. For matched records this is the later row. |
+| `previous_source`, `previous_row` | The earlier file and row when there is a match. |
+| `match_basis` | `report` for a report match, `lot` for a fallback, blank when unpaired. |
+| `before_report`, `after_report`, `before_lot`, `after_lot` | The identifiers supplied on each side. |
+| `before_revision`, `after_revision` | The supplied revision labels. |
+| `test_item`, `field`, `before_value`, `after_value` | The item, field and recorded values for the finding. A nested index such as `report_tests[0]` refers to the later array for matched tests and to the earlier array for a removed entry. |
+
+Run the [COA checker](https://tools.seqline.bio/#example) on each file as well. Cedar has the same result in both files, but each exceeds its written limit. Keep copies of both reports and record the disputed field in a [quality discrepancy report](https://seqline.bio/resources#tool-discrepancy).
 
 [User guide](index.md) · [File formats and field mapping](data.md)
