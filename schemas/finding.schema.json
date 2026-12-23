@@ -10,7 +10,31 @@
     "field": {"type": "string"},
     "message": {"type": "string", "minLength": 1},
     "source": {"type": "string"},
-    "row": {"type": "integer", "minimum": 1}
+    "row": {"type": "integer", "minimum": 1},
+    "side": {"enum": ["earlier", "later"]},
+    "change_type": {"enum": ["changed", "unchanged", "earlier_only", "later_only", "unresolved"]},
+    "match_basis": {"enum": ["report", "lot", ""]},
+    "previous_source": {"type": "string"},
+    "previous_row": {"type": "integer", "minimum": 1},
+    "before_value": {"type": "string"},
+    "after_value": {"type": "string"},
+    "before_revision": {"type": "string"},
+    "after_revision": {"type": "string"},
+    "before_lot": {"type": "string"},
+    "after_lot": {"type": "string"},
+    "before_report": {"type": "string"},
+    "after_report": {"type": "string"},
+    "test_item": {"type": "string"}
   },
+  "dependentRequired": {
+    "change_type": [
+      "match_basis", "side", "before_value", "after_value", "before_report", "after_report",
+      "before_revision", "after_revision", "before_lot", "after_lot", "test_item"
+    ],
+    "previous_source": ["previous_row"],
+    "previous_row": ["previous_source"]
+  },
+  "if": {"required": ["match_basis"], "properties": {"match_basis": {"enum": ["report", "lot"]}}},
+  "then": {"required": ["previous_source", "previous_row"], "properties": {"side": {"const": "later"}}},
   "additionalProperties": true
 }
