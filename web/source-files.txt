@@ -13,6 +13,8 @@ docs/data.md
 docs/index.md
 docs/rules.md
 examples/coa.csv
+examples/earlier.csv
+examples/later.csv
 examples/revised.csv
 examples/trace-demo.xlsx
 examples/trace-template.xlsx
@@ -37,6 +39,8 @@ src/peptide_data_toolkit/core.py
 src/peptide_data_toolkit/formats.py
 tests/test_benchmark.py
 tests/test_cli.py
+tests/test_comparison.py
+tests/test_conversion.py
 tests/test_core.py
 tests/test_formats.py
 tests/test_trace_link.py
@@ -44,13 +48,17 @@ tests/test_trace_workbook.py
 tsconfig.json
 web/app.ts
 web/bridge.py
+web/comparison.ts
 web/index.html
 web/lattice.svg
+web/mapping.ts
 web/mark.svg
 web/share.png
 web/source-files.txt
 web/style.css
 web/sw.js
 web/tests/app.spec.ts
+web/tests/revisions.spec.ts
 web/theme/main.html
+web/ui.ts
 web/worker.ts

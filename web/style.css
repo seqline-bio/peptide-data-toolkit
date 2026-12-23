@@ -221,3 +221,122 @@ footer a svg{width:13px}
   #reviewNote{font-size:12px;padding:0 14px 12px}
   footer nav{gap:8px 14px}
 }
+
+/* Revision review */
+.visuallyHidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body[data-mode=compare] #inputs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;align-items:center}
+body[data-mode=compare] .inputRow{display:block;margin:0;min-width:0}
+body[data-mode=compare] .drop{width:100%;min-height:72px}
+body[data-mode=compare] .file{background:#f6f9fe;border:1px solid #dce5f2;padding:13px;border-radius:10px}
+body[data-mode=compare] .fileGlyph{background:#e5eeff;color:var(--blue)}
+.versionHead{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:0 2px 10px}
+.versionHead strong{font-weight:620}
+.versionHead button,.editColumns{color:var(--blue);font-weight:560}
+.swapFiles{display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);width:38px;height:38px;margin-top:29px;color:var(--blue)}
+.swapFiles:hover{background:#f0f5ff}
+.swapFiles svg{width:20px;height:20px}
+.earlier{--tone:#804489;--fill:#f6eefa;--dot:#b47abe}
+.later{--tone:#2157b6;--fill:#ecf3ff;--dot:#5793ec}
+#menu label{display:flex;align-items:center;gap:6px;cursor:pointer;padding:7px 9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+#menu label input{margin:0;accent-color:var(--blue)}
+#menu label:has(input:disabled){opacity:.65}
+#menu label span{color:var(--ink)}
+#menu button{font-weight:520}
+body[data-mode=compare] #filters{margin-bottom:13px}
+body[data-mode=compare] .tableWrap th:nth-child(2){width:22%}
+body[data-mode=compare] .tableWrap th:nth-child(3){width:auto}
+.difference{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;overflow-wrap:anywhere;font-size:13px}
+.difference+.difference{margin-top:7px}
+.difference>span{margin-right:8px;white-space:pre-wrap}
+.comparisonValues{color:#536782}
+.changeField{padding-block:2px;color:var(--ink);font-weight:530}
+.was,.now{width:fit-content;max-width:calc(100% - 8px);padding:2px 7px;border-radius:5px;font-weight:545;font-variant-numeric:tabular-nums}
+.was{color:#654e42;background:#faf2e8}
+.now{color:#174da6;background:#eaf2ff}
+.comparisonValues .difference{margin:0 -12px}
+.comparisonValues .difference+.difference{margin-top:7px}
+.comparisonValues .difference>span{margin-inline:12px 0;max-width:calc(100% - 12px)}
+dialog:has(.matchTrail){width:min(740px,96%)}
+.matchTrail{margin:14px 0;background:var(--subtle);color:#254776;padding:12px 16px;font-weight:590;border-radius:8px;overflow-wrap:anywhere}
+.matchTrail small{margin-left:0}
+.comparisonWarning{color:#954616;overflow-wrap:anywhere}
+#modalBody dd{white-space:pre-wrap}
+#modalBody>.difference{margin-bottom:14px}
+
+/* Column mapping */
+body[data-mode=convert] .inputbox{flex-wrap:wrap;row-gap:16px}
+body[data-mode=convert] #inputs{flex:1}
+#mapping{width:100%;min-width:0;border-top:1px solid var(--line);padding-top:16px}
+.mappingBar,.editColumns,.mappingActions{display:flex;align-items:center;gap:16px;font-size:13px}
+.mappingSummary,.mappingActions span{color:var(--muted)}
+.mappingBar .traceModes{color:var(--muted)}
+.editColumns{gap:6px;margin-left:auto}
+.editColumns svg{width:16px}
+.mappingWarning,.mappingError{font-size:13px;overflow-wrap:anywhere;margin-top:12px;padding:10px 14px;background:#fff6e8;color:#8b5008;border-radius:7px}
+.mappingError{background:#fff0ee;color:#a22a36}
+.mappingGrid{max-height:460px;overflow:auto;margin-top:16px;border:1px solid var(--line);border-radius:9px}
+.mappingLabels,.mappingRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(110px,.5fr);gap:18px;padding:8px 14px;align-items:center;font-size:13px;overflow-wrap:anywhere}
+.mappingLabels{position:sticky;top:0;z-index:1;color:#526683;font-size:12px;font-weight:620;background:#f5f8fc;padding-block:10px}
+.mappingRow{border-top:1px solid var(--line)}
+.mappingRow input{width:100%;border:1px solid #c8d7ed;padding:6px 10px;border-radius:6px}
+.originalName{white-space:pre-wrap}
+.mappingState{font-size:12px;color:#546b89}
+.mappingActions{margin-top:14px}
+.mappingActions span{flex:1}
+.applyMapping{color:white;background:var(--blue);padding:8px 12px;border-radius:7px;font-weight:560}
+.applyMapping:not(:disabled):hover{color:white;background:#104cbe}
+.preview #reviewNote{margin-top:12px;padding-bottom:0}
+@media(max-width:950px){
+  body[data-mode=compare] #inputs{gap:10px}
+  body[data-mode=compare] .file{padding:10px 5px}
+  body[data-mode=compare] .fileGlyph{display:none}
+  body[data-mode=compare] .resultHead>div:first-child{flex-wrap:wrap;gap:6px}
+  .difference{font-size:12px}
+}
+@media(max-width:760px){
+  body[data-mode=compare] #inputs{display:flex;flex-direction:column;align-items:stretch;gap:5px;position:relative}
+  .versionHead{font-size:12px;margin:0 2px 6px;min-height:22px}
+  body[data-mode=compare] .file{padding:8px 6px}
+  body[data-mode=compare] .fileGlyph{display:grid}
+  body[data-mode=compare] .inputRow:last-child{margin-top:8px}
+  .swapFiles{position:absolute;top:50%;left:calc(50% - 16px);margin:0;transform:rotate(90deg) translateX(-5px);background:white;width:32px;height:32px}
+  .swapFiles svg{width:16px;height:16px}
+  body[data-mode=compare] .output tr{grid-template-columns:minmax(0,1fr) auto 28px}
+  .comparisonValues{grid-column:1/4;font-size:13px;padding-top:4px!important}
+  .comparisonValues .difference{margin:0;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px}
+  .comparisonValues .difference>span{margin:0;max-width:100%}
+  .comparisonValues .changeField{grid-column:1/-1;font-size:12px}
+  .comparisonValues .changeField small{display:inline;margin-left:6px}
+  .comparisonValues .was,.comparisonValues .now{width:100%;padding:5px 7px}
+  .comparisonValues .was::before,.comparisonValues .now::before{display:block;font-size:10.5px;font-weight:450}
+  .comparisonValues .was::before{content:"Earlier"}
+  .comparisonValues .now::before{content:"Later"}
+  dialog section{padding-inline:12px}
+  dialog:has(.matchTrail) dd,dialog:has(.matchTrail) dt{padding:8px 4px;font-size:12px}
+  #mapping{padding-top:12px}
+  .mappingBar{gap:10px;flex-wrap:wrap}
+  .mappingBar .traceModes{font-size:12px}
+  .mappingSummary{order:1;width:100%;font-size:12px}
+  .mappingLabels,.mappingRow{padding:7px 9px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:2px 7px;font-size:12px}
+  .mappingLabels span:last-child{display:none}
+  .mappingRow input{grid-row:1/3;grid-column:2;padding-inline:6px}
+  .mappingState{font-size:11px}
+  .mappingActions{flex-wrap:wrap;gap:10px;justify-content:flex-end}
+  .mappingActions span{flex:1 0 100%;font-size:12px}
+  .editColumns{font-size:12px}
+}
+@media(max-width:385px){
+  body[data-mode=compare] .fileGlyph{display:none}
+  .editColumns svg{display:none}
+  .mappingBar{gap:6px}
+  .mappingBar .traceModes button{padding-inline:6px}
+  body[data-mode=compare] .resultHead>div:first-child{flex-wrap:wrap}
+}
+
+.inputRow.over .file{outline:2px dashed var(--blue)}
+.status+.status{margin-top:4px}
+body[data-mode=compare] .status+.status{display:flex;width:fit-content}
+@media(max-width:760px){
+  body[data-mode=compare] .tableWrap{max-height:none}
+  body[data-mode=compare] .tableWrap td.reference small{font-size:11.5px}
+}
