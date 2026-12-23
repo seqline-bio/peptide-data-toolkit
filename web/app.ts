@@ -1,60 +1,32 @@
-const icons: Record<string,string> = {
- book:'<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/>',
- code:'<path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/>',
- lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
- file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"/>',
- check:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-12 6 3 3 5-5"/>',
- trace:'<circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h10a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h10"/>',
- compare:'<rect x="2" y="4" width="8" height="16" rx="2"/><rect x="14" y="4" width="8" height="16" rx="2"/><path d="M6 9v6m12-6v3"/>',
- convert:'<path d="M3 7h17l-4-4M21 17H4l4 4"/>',
- download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
- upload:'<path d="M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
- search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
- close:'<path d="M6 6l12 12M6 18 18 6"/>', chevron:'<path d="m6 9 6 6 6-6"/>',
- external:'<path d="M7 17 18 6M8 6h10v10"/>',right:'<path d="m9 6 6 6-6 6"/>',
- info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.1"/>',
- table:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 10h20m-13 0v10"/>',
- ok:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
- conflict:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3v.1"/>',
- review:'<path d="M10.3 4a2 2 0 0 1 3.4 0l8.1 14a2 2 0 0 1-1.7 3H3.9a2 2 0 0 1-1.7-3zM12 10v4m0 3v.1"/>',
- unknown:'<circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 1 1 3.4 2.1c-1 .5-1.2 1-1.2 2m0 3v.1"/>'
-}
-function icon(name:string) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg','svg')
-  el.setAttribute('viewBox','0 0 24 24')
-  el.setAttribute('aria-hidden','true')
-  el.innerHTML = icons[name] // Only static, bundled icon paths.
-  return el
-}
-function node<K extends keyof HTMLElementTagNameMap>(tag:K, text='', cls='') {
-  const el=document.createElement(tag)
-  el.className=cls
-  el.textContent=text
-  return el
-}
-function button(title:string, fn:()=>void, cls='') {
-  const b=node('button','',cls)
-  b.title=title
-  b.setAttribute('aria-label',title)
-  b.onclick=fn
-  return b
-}
-const get = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T
+import {icon, node, get, button, type Row} from './ui'
+import {comparisonFilters, tones, comparisonRow, comparisonDetails, groupComparisons} from './comparison'
+import {mappingEditor} from './mapping'
+
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i=>i.replaceWith(icon(i.dataset.icon!)))
 const mode = document.body.dataset.mode as 'check'|'trace'|'compare'|'convert'
 const asset = (path:string)=>new URL(path,import.meta.url).href
 const release = new URL(import.meta.url).search
-const sampleFiles = {check:'coa.csv',trace:'trace-demo.xlsx',compare:'coa.csv',convert:'vendor.csv'}
-const resultTitles = {check:'Check results',trace:'Trace results',compare:'Comparison results',convert:'Data preview'}
+const sampleFiles = {check:'coa.csv',trace:'trace-demo.xlsx',compare:'earlier.csv',convert:'vendor.csv'}
+const resultTitles = {check:'Check results',trace:'Trace results',compare:'Revision summary',convert:'Data preview'}
 const statuses:Record<string,string>={all:'All',conflict:'Conflict',review:'Review',unknown:'Insufficient data',ok:'Consistent'}
-type Row=Record<string,string>
 let files: (File|null)[]=[], samples=false, worker:Worker|undefined
 let id=0, rows: Row[]=[], columns:string[]=[], counts:number[]=[], filter='all', page=0, found:number[]=[]
 const pageSize=20, search=get<HTMLInputElement>('search'), dialog=get<HTMLDialogElement>('modal')
 const exportButton=get<HTMLButtonElement>('exportBtn')
+let groups:number[][]=[], visible:number[][]=[]
+let mappingLocked=false, exporting=false
+function exportState() {
+  exportButton.disabled=mappingLocked||exporting||(mode==='compare' && !found.length)
+}
+const filtered=get<HTMLInputElement>('onlyFiltered')
+const mapper=mode==='convert'?mappingEditor(get('mapping'),settings=>{
+  menu(false)
+  get('error').hidden=true
+  worker?.postMessage({kind:'remap',mode,files,id,...settings})
+},blocked=>{mappingLocked=blocked;exportState()}):null
 const sampleName=(i:number)=>mode==='trace' && files.length===2
   ?(i?'trace-coas.csv':'trace-receipts.csv')
-  :i?'revised.csv':sampleFiles[mode]
+  :i?'later.csv':sampleFiles[mode]
 const plural=(n:number, label:string)=>n.toLocaleString('en')+' '+label+(n===1?'':'s')
 function modal(title:string, ...body:HTMLElement[]) {
   get('modalTitle').textContent=title
@@ -71,17 +43,21 @@ function message(error:string) {
   document.querySelectorAll('.summary small').forEach(el=>{if(el.textContent==='Reading file…')el.textContent='Check file format'})
   get('error').textContent=error
   get('error').hidden=false
-  exportButton.disabled=false
+  exportState()
 }
 function reset() {
   id++
   worker?.terminate()
   worker=undefined
+  mapper?.clear()
+  mappingLocked=false;exporting=false
+  groups=[];visible=[]
+  if(filtered)filtered.checked=false
   counts=[]; rows=[]; columns=[]; found=[]; page=0; search.value=''; filter='all'
   for(const name of ['results','loading','error','empty']) get(name).hidden=true
-  for(const name of ['rows','theads','modalBody','error']) get(name).replaceChildren()
+  for(const name of ['rows','theads','modalBody','error','filters','total','reviewNote']) get(name).replaceChildren()
   menu(false)
-  exportButton.disabled=false
+  exportState()
 }
 async function openSample(paired=false) {
   reset()
@@ -116,7 +92,7 @@ function start() {
   get('resultTitle').textContent=resultTitles[mode]
   get('results').classList.toggle('preview',mode==='convert')
   get('traceOptions').hidden=mode!=='trace'
-  search.placeholder=mode==='trace'?'Lot, PO or COA ID':mode==='convert'?'Search records':'Search results'
+  search.placeholder=mode==='trace'?'Lot, PO or COA ID':mode==='convert'?'Search records':mode==='compare'?'Report, lot or field':'Search results'
   openSample()
 }
 function traceMode(paired:boolean) {
@@ -154,17 +130,29 @@ function inputs() {
     const name=mode==='compare'?(i?'Later file':'Earlier file'):paired?(i?'COA file':'Receipt file'):'Input file'
     const browse=button(name,()=>input.click(),'drop')
     const copy=node('div')
-    const first=node('div',files.length===2?name+' · ':'')
+    const first=node('div',paired?name+' · ':'')
     first.append(node('strong','Browse'),' or drop a file here')
     copy.append(first,node('small','Processed locally on this device'))
     browse.append(icon('upload'),copy)
     container.append(input,browse)
-    container.ondragover=e=>{e.preventDefault();browse.classList.add('over')}
-    container.ondragleave=()=>browse.classList.remove('over')
+    const target=mode==='compare'&&file?container:browse
+    container.ondragover=e=>{e.preventDefault();target.classList.add('over')}
+    container.ondragleave=()=>target.classList.remove('over')
     container.ondrop=e=>{
-      e.preventDefault();browse.classList.remove('over')
+      e.preventDefault();target.classList.remove('over')
       if (e.dataTransfer?.files.length!==1) return message('Drop one file at a time.')
       choose(i,e.dataTransfer.files[0])
+    }
+    if(mode==='compare'){
+      const head=node('div','','versionHead')
+      head.append(node('strong',name))
+      if(file){
+        const replace=button('Replace '+name.toLowerCase(),()=>input.click())
+        replace.textContent='Replace'
+        head.append(replace)
+      }
+      container.prepend(head)
+      browse.hidden=!!file
     }
     if(file){
       const info=node('div','','file')
@@ -185,8 +173,8 @@ function inputs() {
       info.append(kind,summary)
       if(samples){
         const link=node('a','','iconButton')
-        link.href=asset('examples/'+sampleName(i));link.download=sampleName(i);link.title='Download sample'
-        link.setAttribute('aria-label','Download sample '+sampleName(i));link.append(icon('download'))
+        link.href=asset('examples/'+file.name);link.download=file.name;link.title='Download sample'
+        link.setAttribute('aria-label','Download sample '+file.name);link.append(icon('download'))
         info.append(link)
       }
       const clear=button('Clear '+name.toLowerCase(),()=>choose(i,null),'iconButton')
@@ -196,6 +184,15 @@ function inputs() {
     }
     return container
   }))
+  if(mode==='compare'){
+    const swap=button('Swap earlier and later files',()=>{
+      files.reverse()
+      run()
+    },'swapFiles')
+    swap.append(icon('convert'))
+    swap.disabled=files.some(f=>!f)
+    get('inputs').firstElementChild!.after(swap)
+  }
 }
 function run() {
   reset()
@@ -216,7 +213,8 @@ function run() {
     if(data.kind==='fatal')return message('The local engine could not load. Reload this page to try again.')
     if(data.id!==id)return
     get('loading').hidden=true
-    exportButton.disabled=false
+    if(data.kind==='export'){exporting=false;exportState()}
+    if(data.error && data.kind==='remap')return mapper?.failed(data.error)
     if(data.error)return message(data.error)
     if(data.kind==='export'){
       const link=node('a')
@@ -224,6 +222,8 @@ function run() {
       link.download='peptide-'+mode+'.'+data.fmt
       link.click()
       setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+    } else if(data.kind==='detail' && mode==='compare'){
+      modal('Record comparison',...comparisonDetails(rows[data.index],data))
     } else if(data.kind==='detail' && mode==='trace'){
       const trail=node('dl','','trail')
       const lot=(label:string,value?:string)=>trail.append(node('dt',label),node('dd',value||'Missing'))
@@ -246,21 +246,16 @@ function run() {
       modal('Batch trace',...sections)
     } else if(data.kind==='detail'){
       const dl=node('dl')
-      if(data.before){
-        dl.className='diff'
-        dl.append(node('dt','Field'),node('dt','Earlier'),node('dt','Later'))
-      }
-      const keys=new Set([...Object.keys(data.record),...Object.keys(data.before||{})])
-      for(const key of keys){
-        dl.append(node('dt',key))
-        const value=data.record[key]
-        const cls=data.before&&data.before[key]!==value?'changed':''
-        if(data.before)dl.append(node('dd',data.before[key]||'—',cls))
-        dl.append(node('dd',value||'—',cls))
-      }
-      modal(data.before?'Record comparison':'Normalized record',dl)
+      for(const [key,value] of Object.entries(data.record as Row))
+        dl.append(node('dt',key),node('dd',value||'—'))
+      modal('Normalized record',dl)
     } else {
       counts=data.counts;rows=data.rows;columns=data.columns
+      groups=mode==='compare'?groupComparisons(rows):rows.map((_,i)=>[i])
+      if(mapper){
+        mapper.render(data)
+        search.value=''
+      }
       inputs()
       get('demoNotice').hidden=!samples || mode==='convert'
       const note=get('reviewNote')
@@ -268,6 +263,12 @@ function run() {
       note.hidden=true
       if(mode==='check' && incomparable){
         note.textContent=plural(incomparable,'result')+' could not be compared automatically. “Insufficient data” does not indicate a failed test. Review the original wording, units and method.'
+        note.hidden=false
+      } else if(mode==='compare'){
+        note.textContent='A row in only one file may reflect an export filter. Open a record to review the source and match.'
+        note.hidden=false
+      } else if(mode==='convert'){
+        note.textContent='Use Excel or JSON to keep leading zeros. In CSV or TSV, import identifiers as text.'
         note.hidden=false
       } else if(mode==='trace' && counts.length===2){
         note.textContent=rows.some(r=>r.code==='MISSING_IDENTITY')
@@ -279,6 +280,9 @@ function run() {
       if(mode==='trace' && counts.length===2){
         const linked=new Set(rows.filter(r=>r.report_source).map(r=>r.row)).size
         get('total').textContent=linked+' of '+counts[0]+' linked'
+      } else if(mode==='compare'){
+        const pairs=new Set(rows.filter(r=>r.match_basis).map(r=>r.row)).size
+        get('total').textContent=plural(pairs,'matched pair')
       } else {
         get('total').textContent=mode==='convert'?plural(columns.length,'column'):plural(rows.length,'finding')
       }
@@ -289,16 +293,19 @@ function run() {
   worker.postMessage({kind:'run',mode,files,id})
 }
 function labelFor(key:string){
-  return mode==='compare' && key==='ok'?'Unchanged':statuses[key]
+  return mode==='compare'?comparisonFilters[key]:statuses[key]
 }
 function showFilters() {
   const control=get('filters')
   control.hidden=mode==='convert'
   if(control.hidden)return
-  const buttons=Object.keys(statuses).map(key=>{
+  const compare=mode==='compare'
+  control.setAttribute('aria-label',compare?'Filter by change':'Filter by status')
+  const buttons=Object.keys(compare?comparisonFilters:statuses).map(key=>{
     const label=labelFor(key)
-    const count=key==='all'?rows.length:rows.filter(row=>row.severity===key).length
-    const b=button(label,()=>{filter=key;showFilters();update()},'pill '+key)
+    const count=key==='all'?groups.length:groups.filter(ids=>ids.some(i=>category(rows[i])===key)).length
+    const b=button(label,()=>{filter=key;showFilters();update()},'pill '+(compare?tones[key]||key:key))
+    b.dataset.filter=key
     b.setAttribute('aria-pressed',String(filter===key))
     if(key!=='all')b.append(node('i'))
     b.append(label,node('span',String(count)))
@@ -306,18 +313,35 @@ function showFilters() {
   })
   control.replaceChildren(...buttons)
 }
+function category(row:Row) {
+  return mode==='compare'?row.change_type:row.severity
+}
 function update() {
   const term=search.value.trim().toLowerCase()
   found=[]
-  rows.forEach((r,i)=>{
-    if((filter==='all'||r.severity===filter)&&(!term||Object.values(r).some(v=>String(v).toLowerCase().includes(term)))) found.push(i)
+  visible=filter==='all'?groups:groups.map(ids=>ids.filter(i=>category(rows[i])===filter))
+  visible.forEach((ids,i)=>{
+    if(!ids.length)return
+    if(!term||ids.some(index=>Object.values(rows[index]).some(v=>String(v).toLowerCase().includes(term))))found.push(i)
   })
+  if(filtered){
+    const count=found.reduce((sum,i)=>sum+visible[i].length,0)
+    filtered.checked=false
+    filtered.disabled=count===0||count===rows.length
+    get('filterLabel').textContent='Filtered only ('+count+' of '+rows.length+')'
+    filtered.onchange=()=>get('scopeLabel').textContent=filtered.checked?'Export filtered findings':'Export all findings'
+    get('scopeLabel').textContent='Export all findings'
+    if(!count)menu(false)
+    exportState()
+  }
   page=0
   render()
 }
 function render() {
+  get('rows').closest('.tableWrap')!.scrollTop=0
   const preview=mode==='convert'
-  const heads=preview?['Row', ...columns]:mode==='trace'
+  const heads=preview?['Row', ...columns]:mode==='compare'
+    ?['Status','Report / lot','Field','Earlier','Later']:mode==='trace'
     ?['Status','Lot / receipt','COA reference','Finding']:['Status','Lot / source','Field','Finding']
   const tr=node('tr')
   heads.forEach(label=>tr.append(node('th',label)))
@@ -326,11 +350,14 @@ function render() {
   const start=page*pageSize, end=Math.min(start+pageSize,found.length)
   const body=get('rows')
   body.replaceChildren()
-  for(const index of found.slice(start,end)){
+  for(const group of found.slice(start,end)){
+    const ids=visible[group],index=ids[0]
     const row=rows[index],line=node('tr')
     if(preview){
       line.append(node('td',String(row._row)))
-      columns.forEach(c=>line.append(node('td',row[c]??'')))
+      columns.forEach(c=>line.append(node('td',Object.hasOwn(row,c)?row[c]:'')))
+    } else if(mode==='compare'){
+      comparisonRow(line,ids.map(i=>rows[i]),samples)
     } else {
       const status=node('td')
       const tag=node('span',labelFor(row.severity),'status '+row.severity)
@@ -348,7 +375,7 @@ function render() {
       line.append(status,ref,field,node('td',(samples?'Fictional example · ':'')+row.message,'finding'))
     }
     const last=node('td')
-    const more=button('View record '+(index+1),()=>worker?.postMessage({id,kind:'detail',index}),'iconButton')
+    const more=button('View record '+(group+1),()=>worker?.postMessage({id,kind:'detail',index}),'iconButton')
     more.append(icon('right'))
     last.append(more);line.append(last)
     line.onclick=e=>{if(!(e.target as HTMLElement).closest('button')&&!window.getSelection()?.toString())more.click()}
@@ -359,7 +386,7 @@ function render() {
     td.colSpan=heads.length+1
     line.append(td);body.append(line)
   }
-  get('range').textContent=found.length?(start+1)+'–'+end+' of '+found.length+' '+(preview?'records':'findings'):'0 results'
+  get('range').textContent=found.length?(start+1)+'–'+end+' of '+found.length+' '+(preview||mode==='compare'?'records':'findings'):'0 results'
   const pages=Math.ceil(found.length/pageSize)
   get('page').textContent=(page+1)+' / '+Math.max(1,pages)
   get<HTMLButtonElement>('prev').disabled=page===0
@@ -378,8 +405,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
 document.querySelectorAll<HTMLElement>('[data-fmt]').forEach(b=>b.onclick=()=>{
   menu(false)
   get('error').hidden=true
-  exportButton.disabled=true
-  worker?.postMessage({kind:'export',fmt:b.dataset.fmt,id})
+  if(exportButton.disabled)return
+  exporting=true;exportState()
+  const indices=filtered?.checked?found.flatMap(i=>visible[i]).sort((a,b)=>a-b):null
+  worker?.postMessage({kind:'export',fmt:b.dataset.fmt,id,indices})
 })
 get('try').onclick=()=>openSample(mode==='trace' && files.length===2)
 window.addEventListener('hashchange',followLegacyLink)

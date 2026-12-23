@@ -28,7 +28,8 @@ for name in ("share.png", "style.css", "lattice.svg", "mark.svg", "bridge.py"):
 font = modules / "@fontsource-variable/inter"
 shutil.copyfile(font / "files/inter-latin-wght-normal.woff2", site / "inter.woff2")
 (site / "examples").mkdir(exist_ok=True)
-for name in ("trace.csv", "trace-demo.xlsx", "trace-template.xlsx", "coa.csv", "revised.csv", "vendor.csv"):
+for name in ("trace.csv", "trace-demo.xlsx", "trace-template.xlsx", "coa.csv", "revised.csv",
+             "earlier.csv", "later.csv", "vendor.csv"):
     shutil.copyfile(Path("examples") / name, site / "examples" / name)
 trace_demo = site / "examples" / "trace-demo.xlsx"
 receipts, reports = load_trace_records(trace_demo.read_bytes(), trace_demo.name)

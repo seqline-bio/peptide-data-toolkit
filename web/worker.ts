@@ -18,23 +18,22 @@ self.onmessage = async ({data}) => {
   const {kind, id} = data
   try {
     const py = await engine
-    if (kind === 'run') {
+    if (kind === 'run' || kind === 'remap') {
       const files: File[] = data.files
       const names = files.map(f => f.name)
-      if (names.length === 2 && names[0] === names[1]) {
-        names[0] = 'A - ' + names[0]
-        names[1] = 'B - ' + names[1]
-      }
       const buffers = await Promise.all(files.map(f => f.arrayBuffer()))
       buffers.forEach((buf,i) => py.FS.writeFile('/tmp/input' + i, new Uint8Array(buf)))
-      py.globals.set('request_data', JSON.stringify({mode:data.mode, inputs:names}))
+      py.globals.set('request_data', JSON.stringify({
+        mode:data.mode, inputs:names, initial:kind==='run', mapping:data.mapping, preserve:data.preserve
+      }))
       self.postMessage({kind, id, ...JSON.parse(py.runPython('dispatch(request_data)'))})
     } else if (kind === 'detail') {
       py.globals.set('row_number', data.index)
-      self.postMessage({kind, id, ...JSON.parse(py.runPython('details(row_number)'))})
+      self.postMessage({kind, id, index:data.index, ...JSON.parse(py.runPython('details(row_number)'))})
     } else if (kind === 'export') {
       py.globals.set('file_format', data.fmt)
-      py.runPython('export(file_format)')
+      py.globals.set('selection', JSON.stringify(data.indices ?? null))
+      py.runPython('export(file_format, selection)')
       const bytes = py.FS.readFile('/tmp/output')
       py.FS.unlink('/tmp/output')
       self.postMessage({kind, id, fmt:data.fmt, bytes})

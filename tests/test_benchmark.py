@@ -96,6 +96,20 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual({f["field"] for f in changes if f["severity"] != "ok"},
                          {"revision", "test_date"})
 
+    def test_revision_examples_cover_the_five_export_categories(self):
+        earlier, later = example("earlier.csv"), example("later.csv")
+        schema, finding = validator("coa"), validator("finding")
+        for item in earlier + later:
+            schema.validate(item)
+        results = compare(earlier, later)
+        for item in results:
+            finding.validate(item)
+        self.assertEqual({r["change_type"] for r in results},
+                         {"changed", "unchanged", "earlier_only", "later_only", "unresolved"})
+        self.assertEqual([r["match_basis"] for r in results[:3]], ["report", "report", "lot"])
+        self.assertFalse(finding.is_valid({**results[0], "change_type": "approved"}))
+        self.assertFalse(finding.is_valid({k: v for k, v in results[0].items() if k != "previous_source"}))
+
     def test_linked_workbook_and_finding_schemas(self):
         path = ROOT / "examples" / "trace-demo.xlsx"
         receipts, reports = load_trace_records(path.read_bytes(), path.name)

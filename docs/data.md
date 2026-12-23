@@ -18,6 +18,10 @@ Use a working copy of the source records. Preserve identifiers as text, includin
 | XLSX | Use one nonempty sheet per file or the linked two-sheet layout for receipt tracing. Put headers first and use literal values in place of formulas. The [goods receiving log](#existing-receipt-templates) has a specific exception. Cell errors, macros, encrypted files and external workbook links are unsupported. |
 | PDF or scan | Transcribe the relevant fields to a table and verify them against the original before importing. |
 
+For JSON wrappers, only fields inside the selected array are imported. Include shared metadata such as the issuer in each record. To preserve an entirely blank JSON record, add a record ID or export JSON. The converter blocks CSV, TSV and XLSX exports that would lose that record on reimport.
+
+Excel numbers use the underlying value. A simple zero mask such as `000000` keeps the displayed padding on integers. If a custom format supplies a prefix, unit or comparison sign, save the displayed text in the source sheet first. The importer stops at unsupported numeric formats and reports the cell location.
+
 Each input is limited to 5 MiB, 10,000 records and 256 columns. XLSX archives also have a 32 MiB expanded-size limit and a 256-entry limit. Split large files by complete reports to keep related rows together.
 
 ## Map headers
@@ -35,9 +39,31 @@ The reader recognizes common aliases. The [conversion example](https://tools.seq
 | `purity_method` | `purity_method` | Method text, when available |
 | `test_date` | `test_date` | Date of testing |
 
-Other recognized names include `Lot #`, `Batch No.`, `批号` and `报告编号`. Unknown columns remain available. Headers must be unique after mapping. An initial underscore is reserved for internal metadata.
+Other recognized names include `Lot #`, `Batch No.`, `批号` and `报告编号`. Unknown columns keep their names after trimming surrounding whitespace. Each output name must be nonempty and unique within a row. An initial underscore is reserved for internal metadata.
 
-For a different source, save an exact header mapping in `columns.json`. Confirm the source units before renaming a column. Mapping changes field names only.
+### Which headers will change?
+
+Review the suggested names in [Data converter](https://tools.seqline.bio/data-converter/). You can edit output names or keep all original headers. On the command line, `--show-mapping` returns just the mapping list. Use `-o` to save it for review.
+
+```sh
+peptide-data convert examples/vendor.csv --show-mapping -o header-review.tsv
+peptide-data convert examples/vendor.csv --preserve-headers -o vendor.xlsx
+```
+
+Each entry has `original`, `output` and `status`. Entries follow the order in which the reader encounters each source header.
+
+| Status | Meaning |
+| --- | --- |
+| `mapped` | A recognized alias received its standard name. |
+| `unchanged` | The column already has the standard name, or original headers were requested. |
+| `custom` | An explicit mapping chose the output name. |
+| `unrecognized` | No known alias matched. Review the retained column name. |
+
+### What if two headers map to the same name?
+
+For example, `Lot` and `Batch` both map to `lot_id`. When both occur in the same record, use distinct names after checking their meaning, or keep both original headers. The converter rejects a collision within a row. If different JSON records use different aliases, each alias can map to the same field across those records. Each appears separately in the mapping list.
+
+The `--show-mapping` list is a review aid. To apply a mapping with `--mapping`, save a JSON object like the one below in `columns.json`. Use exact source headers as keys and your desired output names as values. Renaming a field does not convert measurement units.
 
 ```json
 {
@@ -48,10 +74,13 @@ For a different source, save an exact header mapping in `columns.json`. Confirm 
 ```
 
 ```sh
+peptide-data convert supplier.csv --mapping columns.json --show-mapping
 peptide-data convert supplier.csv --mapping columns.json -o normalized.json
 ```
 
-In Python, pass the same dictionary as `mapping=` to `load_records`. The CLI applies one mapping to both inputs of `compare`. For two layouts requiring different mappings, convert them separately first.
+Use either `--mapping` or `--preserve-headers`. In Python, pass the dictionary as `mapping=` to `convert_records` or `load_records`. To keep source headers, use `convert_records(data, filename, preserve_headers=True)`. The CLI applies one mapping to both inputs of `compare`. For two layouts requiring different mappings, convert them separately first.
+
+Keeping headers preserves the column names. The reader still normalizes cell values. A simple Excel percentage such as `98.5%` becomes `98.5` in `purity_percent`, `content_pct` and `hplc_peak_area_pct` columns or their recognized aliases. Other fields keep the percent sign. A generic purity column is distinct from HPLC peak area.
 
 ## Prepare records for review
 
@@ -113,7 +142,13 @@ Normalized field values are strings. The importer adds `_source` and `_row` inte
 
 Batch findings retain receipt identifiers and lot readings. Linked rows include `report_source`, `report_row` and `report_lot`. Workbook references include the tab name, for example `trace-demo.xlsx#COAs`. Review identifiers before sharing an export. Excel exports include filter controls and keep the header visible while scrolling.
 
-CSV exports prefix potentially executable spreadsheet text with an apostrophe. Use JSON for exact normalized strings, or XLSX for literal text cells. The browser supports up to 50,000 findings per run. XLSX output is limited to 10,000 records, 256 columns, 250,000 data cells, 32,767 characters per cell and 8 MiB of text. For larger exports, use JSON or CSV. Original workbook layouts, styles and formulas are outside the exchange format.
+[Comparison findings](rules.md#reading-a-comparison-export) include the matching basis and earlier and later values. A filtered comparison export may omit unresolved records. Keep a full copy for follow-up.
+
+CSV and TSV exports prefix potentially executable spreadsheet text with an apostrophe. Spreadsheet programs can remove leading zeros when opening delimited files. Import identifiers as text, use JSON for exact normalized strings or choose XLSX for literal text cells. Workbook layouts, styles and formulas are outside the exchange format.
+
+The browser supports up to 50,000 findings per run. On all platforms a comparison is limited to 50,000 findings and 32 MiB of UTF-8 text across their field values. For larger comparisons, split both files by the same groups of complete reports before comparing.
+
+XLSX output is limited to 10,000 records, 256 columns, 250,000 data cells, 32,767 characters per cell and 8 MiB of text. For larger exports, use JSON, CSV or TSV.
 
 ## Reproduce the regression suite
 

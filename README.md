@@ -1,12 +1,18 @@
 # Peptide Data Toolkit
 
-Peptide Data Toolkit is open-source software maintained by [SeqLine Bio](https://seqline.bio/about). It helps research buyers check peptide certificates of analysis (COAs), match receipts to reports and compare revisions. Run it in your browser or locally with Python. No account or document upload is required.
+Peptide Data Toolkit helps research buyers check peptide certificates of analysis (COAs), match receipts to reports, compare revisions and convert supplier tables. [SeqLine Bio](https://seqline.bio/about) maintains this open-source project. Run it in your browser or locally with Python. No account or document upload is required.
 
-[Try the live demo](https://tools.seqline.bio/batch-traceability/) · [Download the Excel template](https://tools.seqline.bio/examples/trace-template.xlsx) · [Read the review rules](https://tools.seqline.bio/docs/rules/) · [Download a release](https://github.com/seqline-bio/peptide-data-toolkit/releases)
+[Compare two COAs](https://tools.seqline.bio/coa-comparison/) · [Convert a table](https://tools.seqline.bio/data-converter/) · [Download the Excel template](https://tools.seqline.bio/examples/trace-template.xlsx) · [Read the review rules](https://tools.seqline.bio/docs/rules/) · [Download a release](https://github.com/seqline-bio/peptide-data-toolkit/releases)
 
 Use structured Excel (.xlsx), CSV, TSV or JSON tables. Transcribe PDFs and scans first. The toolkit checks the records you provide. It cannot authenticate a report or establish a sample's identity, purity or fitness for use.
 
 Each browser tool has a short fictional example you can read without JavaScript. Compare a [date conflict](https://tools.seqline.bio/#example), a [lot mismatch](https://tools.seqline.bio/batch-traceability/#example), an [unchanged result above its limit](https://tools.seqline.bio/coa-comparison/#example) or a [batch ID with leading zeros](https://tools.seqline.bio/data-converter/#example).
+
+## Review a revised report
+
+Open [Report comparison](https://tools.seqline.bio/coa-comparison/) with the fictional [earlier](examples/earlier.csv) and [later](examples/later.csv) tables. Birch moves from revision 1 to 2 and its test date changes from `2025-02-12` to `2025-02-17`. Inspect both source rows, check how the tool matched them and export the findings you need. A record present in only one file may reflect a different selection of rows. Confirm any withdrawal with the issuer.
+
+If the two files use different column names, review each in [Data converter](https://tools.seqline.bio/data-converter/) first. You can edit suggested names or keep the original headers. Use text cells for identifiers such as `000072`.
 
 ## Try a fictional batch trace
 
@@ -18,7 +24,7 @@ Use **One file** for the [fictional workbook](examples/trace-demo.xlsx), a compl
 
 ## Python quick start
 
-Python 3.10 or later is required. From this directory:
+Run these commands from the project directory with Python 3.10 or later.
 
 ```sh
 python3 -m venv .venv
@@ -27,8 +33,10 @@ python -m pip install .
 peptide-data check examples/coa.csv
 peptide-data trace examples/trace.csv
 peptide-data trace examples/trace-demo.xlsx -o findings.xlsx
-peptide-data compare examples/coa.csv examples/revised.csv
-peptide-data convert examples/vendor.csv -o converted.xlsx
+peptide-data compare examples/earlier.csv examples/later.csv --changes-only -o changes.xlsx
+peptide-data convert examples/vendor.csv --show-mapping
+peptide-data convert examples/vendor.csv -o normalized.tsv
+peptide-data convert examples/vendor.csv --preserve-headers -o original-headers.xlsx
 ```
 
 The fictional receipt for `DEMO-LOT-07` has a packing list that says `DEMO-LOT-70`. The checker keeps both readings and reports the discrepancy. A missing lot field produces a separate finding. The command line refuses to overwrite an existing file.
@@ -37,14 +45,14 @@ The fictional receipt for `DEMO-LOT-07` has a packing list that says `DEMO-LOT-7
 | --- | --- |
 | [`check`](https://tools.seqline.bio/) | Identifier conflicts, chronology, stated limits and quantities |
 | [`trace`](https://tools.seqline.bio/batch-traceability/) | Reconciling receipt lots and counts, optionally with a linked COA table in Excel or a separate `--coa` file |
-| [`compare`](https://tools.seqline.bio/coa-comparison/) | Changes between earlier and later records, with issuer-scoped matching |
-| [`convert`](https://tools.seqline.bio/data-converter/) | Normalizing headers and converting CSV, TSV, XLSX or JSON into CSV, JSON or XLSX |
+| [`compare`](https://tools.seqline.bio/coa-comparison/) | Field changes, one-sided records and unresolved matches. `--changes-only` omits unchanged rows and keeps unresolved findings. |
+| [`convert`](https://tools.seqline.bio/data-converter/) | Previewing column mappings, keeping or renaming headers and converting between CSV, TSV, XLSX and JSON |
 
 Read the [guide](docs/index.md), [data dictionary](docs/data.md) and [review rules](docs/rules.md). Keep the originals. Protect exports as carefully as the input files.
 
 ## Build the web app
 
-With the virtual environment active and Node.js 22 or later:
+Use the active virtual environment and Node.js 22 or later.
 
 ```sh
 python -m pip install -e '.[dev]'

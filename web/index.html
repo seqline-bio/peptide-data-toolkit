@@ -54,10 +54,11 @@
    <a href="{{ root }}examples/trace-template.xlsx" download><i data-icon="download"></i>Excel template</a>
   </div>
   <div id="inputs" data-nosnippet></div>
+  {% if mode == 'convert' %}<div id="mapping" data-nosnippet hidden></div>{% endif %}
   <div id="sampleArea" hidden><span class="or">or</span><button id="try"><i data-icon="file"></i>Try sample data</button></div>
  </section>
  <div class="formats">Excel (.xlsx), CSV, TSV or JSON · 5 MiB per file. Transcribe PDFs and scans first. <a href="{{ root }}docs/data/">Input requirements</a></div>
- <div id="loading" data-nosnippet hidden role="status">Loading the local checker…</div>
+ <div id="loading" data-nosnippet hidden role="status">Reading files locally…</div>
  <div id="error" data-nosnippet hidden role="alert"></div>
  <div id="empty" hidden><i data-icon="table"></i><h2>Ready for your data</h2><p></p><a id="template" download>Download sample</a></div>
  <section class="panel output" id="results" data-nosnippet aria-label="Results" hidden>
@@ -68,7 +69,16 @@
     <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Search results" aria-label="Search results"></label>
     <div class="export">
       <button id="exportBtn" aria-expanded="false"><i data-icon="download"></i>Export<i data-icon="chevron"></i></button>
-      <div id="menu" hidden><strong>Export all rows</strong><button data-fmt="csv">CSV<span>.csv</span></button><button data-fmt="xlsx">Excel<span>.xlsx</span></button><button data-fmt="json">JSON<span>.json</span></button></div>
+      <div id="menu" hidden>
+        {% if mode == 'compare' %}
+        <strong id="scopeLabel">Export all findings</strong>
+        <label><input type="checkbox" id="onlyFiltered"><span id="filterLabel">Filtered only</span></label>
+        {% else %}<strong>Export all rows</strong>{% endif %}
+        <button data-fmt="xlsx">Excel<span>.xlsx</span></button>
+        <button data-fmt="csv">CSV<span>.csv</span></button>
+        <button data-fmt="tsv">TSV<span>.tsv</span></button>
+        <button data-fmt="json">JSON<span>.json</span></button>
+      </div>
     </div>
    </div>
   </div>

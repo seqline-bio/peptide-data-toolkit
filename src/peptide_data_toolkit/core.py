@@ -389,90 +389,243 @@ def _keys(row):
     return keys
 
 
-def _index(entries):
-    groups = defaultdict(list)
-    for entry in entries:
-        for key in _keys(entry):
-            groups[key].append(entry)
-    return groups
-
-
 def _same(key, before, after):
     if key == "product_name":
         return before.casefold() == after.casefold()
     return before == after
 
 
-def _changes(a, b):
-    """Identifiers can match even if the original record was later corrected."""
+def _partial_keys(row):
+    """Possible counterparts for an unidentified row, never evidence of a match."""
+    if row["report_number"]:
+        yield row.issuer, "report", row["report_number"]
+    if row["lot_id"]:
+        yield row.issuer, "lot", row["lot_id"]
+    if not (row["report_number"] or row["lot_id"]):
+        yield row.issuer, "", ""
+
+
+class _ComparisonIndex:
+    """Reserve report matches before considering the product/lot fallback."""
+
+    def __init__(self, entries):
+        self.unique = {}
+        self.items = defaultdict(set)
+        self.incomplete = set()
+        self.tables = {}
+        remaining = _MAX_NESTED
+        for row in entries:
+            keys = _keys(row)
+            if not keys:
+                self.incomplete.update(_partial_keys(row))
+            for key in keys:
+                self.unique[key] = None if key in self.unique else row
+                self.items[key[:-1]].add(key[-1])
+            table, size = _test_table(row.data.get("report_tests"), remaining)
+            self.tables[row.index] = table
+            remaining -= size
+
+    def partner(self, row, own):
+        """Return a pair only when both rows uniquely select one another."""
+        keys = _keys(row)
+        if not keys or own.unique[keys[0]] is None:
+            return None, ""
+        for key in keys:
+            if key not in self.unique:
+                continue
+            partner = self.unique[key]
+            if not partner or own.unique[key] is None:
+                break
+            primary = _keys(partner)[0]
+            if self.unique[primary] is None or (primary != key and primary in own.unique):
+                break
+            return partner, key[0]
+        return None, ""
+
+    def unmatched(self, row, own, side):
+        keys = _keys(row)
+        if not keys:
+            row.flag("unknown", "MISSING_IDENTITY", "issuer" if not row.issuer else "report_number",
+                     "Need an issuer and either a report number or a product and lot.")
+            return
+        # A repeated key, missing test name or incomplete potential counterpart
+        # cannot establish that a record only occurs in one of the files.
+        ambiguous = (
+            own.unique[keys[0]] is None or any(key in self.unique for key in keys)
+            or any(key[:-1] in self.items and (not key[-1] or "" in self.items[key[:-1]]) for key in keys)
+            or any((issuer, kind, value) in self.incomplete
+                   for issuer in (row.issuer, "")
+                   for kind, value in (("report", row["report_number"]), ("lot", row["lot_id"]), ("", "")))
+        )
+        field = "report_number" if row["report_number"] else "lot_id"
+        if ambiguous:
+            row.flag("unknown", "AMBIGUOUS_MATCH", field,
+                     "Cannot identify a unique counterpart. Check both files for repeated or incomplete keys.")
+        else:
+            row.flag("unknown", "NO_MATCH", field,
+                     f"This record appears only in the {side} file under the supplied identifiers.")
+
+
+def _test_table(raw, remaining):
+    """Index nested tests by unique name, keeping the supplied array offsets."""
+    if raw is None or raw == "":
+        return {}, 0
+    if isinstance(raw, str) and len(raw) > 262_144:
+        raise ValueError("Split report_tests into entries of at most 262,144 characters.")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_bad_number,
+                             parse_int=str, parse_float=str)
+        except (ValueError, RecursionError):
+            return None, 0
+    if not isinstance(raw, list) or not raw:
+        return None, 0
+    if len(raw) > _MAX_TESTS or len(raw) > remaining:
+        raise ValueError("Split report_tests into at most 256 entries per row and 20,000 per file.")
+    table = {}
+    for position, item in enumerate(raw):
+        if (not isinstance(item, dict) or "report_tests" in item or not isinstance(item.get("test_item"), str)
+                or not item["test_item"].strip()
+                or any(not isinstance(k, str) or isinstance(v, (dict, list)) for k, v in item.items())):
+            return None, len(raw)
+        name = item["test_item"].strip().casefold()
+        table[name] = None if name in table else (position, item)
+    return table, len(raw)
+
+
+def _value(record, key):
+    """Keep the supplied text in exports even when matching trims spaces."""
+    value = record.get(key)
+    return "" if value is None else str(value)
+
+
+def _field_changes(row, before, after, prefix="", methods=None):
+    name = _text(after.get("test_item"))
+    purity = {"hplc_peak_area_pct", "purity_percent"}
+    if re.search(r"(?<![a-z])purity(?![a-z])|纯度", name, re.I):
+        purity.add("reported_result")
+    skip = {"report_tests", "test_item"}
+    if not prefix:
+        skip.update(("lot_id", "source_type"))
+    left, right = methods or (_value(before, "purity_method"), _value(after, "purity_method"))
+    method = left.strip().casefold()
+    comparable = (method not in {"", "unknown", "n/a", "not stated", "unspecified", "-", "—"}
+                  and method == right.strip().casefold())
+    if not comparable and any(_text(record.get(key)) for record in (before, after) for key in purity):
+        row.flag("unknown", "METHOD_UNKNOWN", prefix + "purity_method",
+                 "The purity methods are missing or differ. Review the source documents before comparing values.")
+        row.findings[-1].update(before_value=left, after_value=right, test_item=name)
+        skip.update(purity | {"purity_method"})
+    for key in sorted(before.keys() | after.keys()):
+        if key.startswith("_") or key in skip:
+            continue
+        left, right = _value(before, key), _value(after, key)
+        if _same(key, left.strip(), right.strip()):
+            continue
+        code = "REVISION_CHANGED" if key == "revision" and not prefix else "FIELD_CHANGED"
+        label = key.replace("_", " ").capitalize()
+        row.flag("review", code, prefix + key, f"{label}: ‘{left or 'missing'}’ → ‘{right or 'missing'}’.")
+        row.findings[-1].update(before_value=left, after_value=right, test_item=name)
+
+
+def _nested_changes(a, b, old, new):
+    if old is None or new is None:
+        b.flag("unknown", "INVALID_TESTS", "report_tests",
+               "Use a nonempty JSON array of flat test records with a test_item name and unique keys.")
+        return
+    for name in sorted(old.keys() | new.keys()):
+        if (name in old and old[name] is None) or (name in new and new[name] is None):
+            b.flag("unknown", "AMBIGUOUS_MATCH", "report_tests",
+                   f"Repeated test name ‘{name}’. Compare the original test tables manually.")
+            b.findings[-1]["test_item"] = name
+            continue
+        if name not in old or name not in new:
+            added = name in new
+            pos, test = (new if added else old)[name]
+            item = test["test_item"]
+            side = "later" if added else "earlier"
+            b.flag("review", "TEST_ADDED" if added else "TEST_REMOVED", f"report_tests[{pos}].test_item",
+                   f"Test ‘{item}’ appears only in the {side} test table.")
+            b.findings[-1].update(test_item=item, before_value="" if added else item, after_value=item if added else "")
+            continue
+        _, before = old[name]
+        pos, after = new[name]
+        methods = (_value(before, "purity_method") or a["purity_method"],
+                   _value(after, "purity_method") or b["purity_method"])
+        _field_changes(b, before, after, f"report_tests[{pos}].", methods)
+
+
+def _changes(a, b, old, new):
+    """Stop before comparing results across conflicting identities or sources."""
     if not a["lot_id"] or not b["lot_id"]:
         b.flag("unknown", "MISSING_FIELD", "lot_id", "Missing lot ID on one or both records.")
     for key in ("lot_id", "product_name"):
         if a[key] and b[key] and not _same(key, a[key], b[key]):
             b.flag("conflict", "IDENTITY_CHANGED", key, f"Report {b['report_number']}: {key} ‘{a[key]}’ vs ‘{b[key]}’.")
-            return
     if a["source_type"] != b["source_type"]:
         b.flag("review", "SOURCE_CHANGED", "source_type",
                f"Different report sources: ‘{a['source_type'] or 'missing'}’ vs ‘{b['source_type'] or 'missing'}’. Check the link manually.")
+    if any(f["code"] in {"IDENTITY_CHANGED", "SOURCE_CHANGED"} for f in b.findings):
         return
-    purity = {"hplc_peak_area_pct", "purity_percent"}
-    if "purity" in a["test_item"].casefold():
-        purity.add("reported_result")
-    aligned = a["purity_method"] and a["purity_method"].casefold() == b["purity_method"].casefold()
-    if not aligned and any(a[key] or b[key] for key in purity):
-        b.flag("unknown", "METHOD_UNKNOWN", "purity_method",
-               f"Purity methods ‘{a['purity_method'] or 'missing'}’ and ‘{b['purity_method'] or 'missing'}’ cannot be aligned.")
-    for key in sorted(a.data.keys() | b.data.keys()):
-        if key.startswith("_") or key == "lot_id" or (key in purity and not aligned):
-            continue
-        before, after = a[key], b[key]
-        if _same(key, before, after):
-            continue
-        code = "REVISION_CHANGED" if key == "revision" else "FIELD_CHANGED"
-        if key == "report_tests":
-            message = "Test details changed. Review both original test tables."
-        else:
-            message = f"{key.replace('_',' ').capitalize()}: ‘{before or 'missing'}’ → ‘{after or 'missing'}’."
-        b.flag("review", code, key, message)
+    _field_changes(b, a.data, b.data)
+    _nested_changes(a, b, old, new)
+    b.need_evidence(comparison=True)
+
+
+def _comparison_results(a, b, basis):
+    """Attach machine-readable direction and both sources to each observation."""
+    row = b or a
+    side = "later" if b else "earlier"
+    before, after = a.data if a else {}, b.data if b else {}
+    context = {"match_basis": basis, "side": side}
+    if a and b:
+        context.update(previous_source=a["_source"] or a.side, previous_row=a.line)
+    for field, label in (("revision", "revision"), ("lot_id", "lot"), ("report_number", "report")):
+        context["before_" + label] = _value(before, field)
+        context["after_" + label] = _value(after, field)
+    for finding in row.result("Supplied record fields are unchanged."):
+        kind = {"ok": "unchanged", "unknown": "unresolved"}.get(finding["severity"], "changed")
+        if finding["code"] == "NO_MATCH":
+            kind = side + "_only"
+        finding.update(context, change_type=kind)
+        finding.setdefault("test_item", row["test_item"])
+        # A malformed or ambiguous table has no single comparable field value.
+        field = "" if finding["field"] == "report_tests" else finding["field"]
+        finding.setdefault("before_value", _value(before, field))
+        finding.setdefault("after_value", _value(after, field))
+        yield finding
 
 
 def compare(left, right):
-    """Show field changes across files. Ambiguous rows never pair by position."""
+    """Compare earlier and later records without matching by position or inferring quality."""
     old = [_Row(r, i, "A") for i, r in enumerate(left, 1)]
     new = [_Row(r, i, "B") for i, r in enumerate(right, 1)]
-    prior, later = _index(old), _index(new)
-    findings, matched, previous = [], set(), {}
-    # Reserve exact report matches first. Never consume those in a lot fallback.
-    for b in new:
-        keys = _keys(b)
-        if not keys:
-            b.flag("unknown", "MISSING_IDENTITY", "report_number",
-                   "Need an issuer and either a report number or a product and lot.")
-            continue
-        key = next((k for k in keys if k in prior), None)
-        if key is None:
-            b.flag("unknown", "NO_MATCH", "report_number", "No corresponding record in the earlier file.")
-            continue
-        if len(later[key]) != 1 or len(prior[key]) != 1:
-            b.flag("unknown", "AMBIGUOUS_MATCH", "report_number", "Multiple records match this key. Review manually.")
-            continue
-        a = prior[key][0]
-        if key[0] == "lot" and any(k[0] == "report" and k in later for k in _keys(a)):
-            b.flag("unknown", "AMBIGUOUS_MATCH", "lot_id", "This lot also has a report match. Review manually.")
-            continue
-        matched.add(a.index)
-        previous[b.index] = a
-        _changes(a, b)
-        b.need_evidence(comparison=True)
-    for b in new:
-        for finding in b.result("Supplied record fields are unchanged."):
-            if b.index in previous:
-                original = previous[b.index]
-                finding["previous_source"] = original["_source"] or original.side
-                finding["previous_row"] = original.line
+    prior, later = _ComparisonIndex(old), _ComparisonIndex(new)
+    findings, matched = [], set()
+    # A long report ID or revision can be repeated thousands of times by a
+    # field-level comparison. Bound the expanded result before serialization.
+    text_remaining = 32 * 1024 * 1024
+
+    def collect(a, b, basis=""):
+        nonlocal text_remaining
+        for finding in _comparison_results(a, b, basis):
+            if len(findings) >= 50_000:
+                raise ValueError("Over 50,000 findings. Split the input into smaller files.")
+            text_remaining -= sum(len(v.encode("utf-8")) for v in finding.values() if isinstance(v, str))
+            if text_remaining < 0:
+                raise ValueError("Comparison text exceeds 32 MiB. Split the input into smaller files.")
             findings.append(finding)
+
+    for b in new:
+        a, basis = prior.partner(b, later)
+        if a:
+            matched.add(a.index)
+            _changes(a, b, prior.tables[a.index], later.tables[b.index])
+        else:
+            prior.unmatched(b, later, "later")
+        collect(a, b, basis)
     for a in old:
         if a.index not in matched:
-            a.flag("unknown", "NO_MATCH", "report_number", "No unique correspondence in the later file.")
-            findings.extend(a.findings)
+            later.unmatched(a, prior, "earlier")
+            collect(a, None)
     return findings
