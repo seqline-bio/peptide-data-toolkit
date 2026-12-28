@@ -3,6 +3,16 @@ type: software
 message: "Please cite the toolkit version and revision used for your review."
 title: "Peptide Data Toolkit"
 version: "0.3.0"
+date-released: "2026-12-23"
+keywords:
+  - research peptides
+  - certificate of analysis
+  - batch traceability
+  - lot number reconciliation
+  - data quality
+  - report comparison
+  - tabular data conversion
+  - Python
 url: "https://tools.seqline.bio/"
 repository-code: "https://github.com/seqline-bio/peptide-data-toolkit"
 authors:
