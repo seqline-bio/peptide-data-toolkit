@@ -6,6 +6,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 ORIGIN = "https://tools.seqline.bio/"
 REPO = "https://github.com/seqline-bio/peptide-data-toolkit"
+BIOTOOLS = "https://bio.tools/peptide_data_toolkit"
 PAGES = {
     "check": {
         "path": "",
@@ -104,6 +105,7 @@ def render_tools(site, version):
                "softwareVersion": version, "browserRequirements": "JavaScript and WebAssembly",
                "operatingSystem": "Any", "isAccessibleForFree": True,
                "description": PAGES["check"]["intro"], "publisher": publisher,
+               "sameAs": [BIOTOOLS],
                "license": REPO + "/blob/main/LICENSE", "image": ORIGIN + "share.png",
                "featureList": [item["label"] for item in PAGES.values()],
                "subjectOf": {"@type": "SoftwareSourceCode", "name": "Peptide Data Toolkit",
@@ -150,6 +152,8 @@ def discovery_files(site):
     lines += ["", "## Documentation and source", "", f"- [User guide]({ORIGIN}docs/)",
               f"- [Fields and Excel template instructions]({ORIGIN}docs/data/)",
               f"- [Review rules and limits]({ORIGIN}docs/rules/)",
+              f"- [Cite this software]({ORIGIN}docs/#cite-this-software)",
+              f"- [bio.tools entry]({BIOTOOLS})",
               f"- [Source code]({REPO})", f"- [Releases]({REPO}/releases)",
               "- [Maintainer](https://seqline.bio/about)", ""]
     (site / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
