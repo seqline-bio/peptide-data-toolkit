@@ -74,6 +74,12 @@ python -m build
 
 The [benchmark](benchmarks/cases.py) contains 144 fictional regression cases across four formats. These check expected software behavior and do not establish laboratory accuracy. Report rule issues with fictional examples only. See [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
 
-When citing this software, include the version and source revision from your review. See [CITATION.cff](CITATION.cff).
+## Cite this software
+
+[SeqLine Bio](https://seqline.bio/). (2026). *Peptide Data Toolkit* ([v0.3.0](https://github.com/seqline-bio/peptide-data-toolkit/releases/tag/v0.3.0), pre-release) [Computer software]. GitHub. Revision [1009ec0](https://github.com/seqline-bio/peptide-data-toolkit/commit/1009ec018a20c9c6626377b5df9b3d0a538fb544).
+
+Use the version and revision you ran. [Citation metadata](CITATION.cff) · [bio.tools entry](https://bio.tools/peptide_data_toolkit)
+
+## License
 
 [MIT](LICENSE) covers the original code and examples. The web bundle includes separately licensed dependencies. See `site/licenses.txt` after building.
