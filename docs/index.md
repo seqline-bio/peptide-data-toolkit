@@ -122,3 +122,9 @@ findings_json = export_records(checks, "json")
 Each review function accepts lists of records and returns a list of findings. One record may produce several findings. `convert_records` returns the converted records and a separate list of column mappings. Pass either list to `export_records` to obtain bytes. See [Review rules](rules.md) for the meaning of each status and the limits of the checks.
 
 **Scope.** The toolkit checks the supplied documentation. It cannot authenticate documents, confirm a sample's identity, verify independent testing, or authorize product use or acceptance.
+
+## Cite this software
+
+[SeqLine Bio](https://seqline.bio/). (2026). *Peptide Data Toolkit* ([v0.3.0](https://github.com/seqline-bio/peptide-data-toolkit/releases/tag/v0.3.0), pre-release) [Computer software]. GitHub. Revision [1009ec0](https://github.com/seqline-bio/peptide-data-toolkit/commit/1009ec018a20c9c6626377b5df9b3d0a538fb544).
+
+Cite the [release](https://github.com/seqline-bio/peptide-data-toolkit/releases) you ran. [View the bio.tools entry](https://bio.tools/peptide_data_toolkit).
