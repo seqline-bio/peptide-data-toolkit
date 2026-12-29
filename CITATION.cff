@@ -3,6 +3,7 @@ type: software
 message: "Please cite the toolkit version and revision used for your review."
 title: "Peptide Data Toolkit"
 version: "0.3.0"
+doi: "10.5281/zenodo.25735829"
 date-released: "2026-12-23"
 keywords:
   - research peptides

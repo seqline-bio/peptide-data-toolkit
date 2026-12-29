@@ -76,7 +76,9 @@ The [benchmark](benchmarks/cases.py) contains 144 fictional regression cases acr
 
 ## Cite this software
 
-[SeqLine Bio](https://seqline.bio/). (2026). *Peptide Data Toolkit* ([v0.3.0](https://github.com/seqline-bio/peptide-data-toolkit/releases/tag/v0.3.0), pre-release) [Computer software]. GitHub. Revision [1009ec0](https://github.com/seqline-bio/peptide-data-toolkit/commit/1009ec018a20c9c6626377b5df9b3d0a538fb544).
+[SeqLine Bio](https://seqline.bio/). (2026). *Peptide Data Toolkit* ([v0.3.0](https://github.com/seqline-bio/peptide-data-toolkit/releases/tag/v0.3.0), pre-release) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25735829](https://doi.org/10.5281/zenodo.25735829)
+
+Source revision [1009ec0](https://github.com/seqline-bio/peptide-data-toolkit/commit/1009ec018a20c9c6626377b5df9b3d0a538fb544) · [All versions on Zenodo](https://doi.org/10.5281/zenodo.25735828)
 
 Use the version and revision you ran. [Citation metadata](CITATION.cff) · [bio.tools entry](https://bio.tools/peptide_data_toolkit)
 
