@@ -20,6 +20,8 @@ If the two files use different column names, review each in [Data converter](htt
 2. Compare row 5 of **Receipts** (`DEMO-LOT-10`) with row 2 of **COAs** (`DEMO-LOT-11`).
 3. Inspect the source fields. The issuer and report number match, but the lot numbers differ. In a real review, check the original documents with the issuer.
 
+SeqLine Bio’s [COA field guide](https://seqline.bio/peptide-coa-hplc-ms-explained#coa-field-guide) distinguishes a lot number from a report number. The [worked example](https://seqline.bio/current-batch-coa-before-payment#lot-mismatch) shows how to follow up when a packing list and a COA disagree.
+
 Use **One file** for the [fictional workbook](examples/trace-demo.xlsx), a completed copy of the [blank Excel template](examples/trace-template.xlsx) or a single receipt table. Use **Two files** when the receipt and COA tables are separate. The [field guide](https://tools.seqline.bio/docs/data/#linked-receipt-workbook) explains how to preserve identifiers and record missing evidence.
 
 ## Python quick start
